@@ -67,7 +67,7 @@ export default function App() {
               <td>{row.time}</td>
               <td>{row.article}</td>
               <td>{row.quantity}</td>
-              <td>{row.unit_price}</td>
+              <td>{String(row.unit_price).replaceAll('€', '$')}</td>
             </tr>
           ))}
         </tbody>
@@ -108,7 +108,7 @@ export default function App() {
 
       {result && (
         <div className="result">
-          <div className="revenue">Predicted revenue: €{result.predicted_revenue_eur}</div>
+          <div className="revenue">Predicted revenue: ${result.predicted_revenue_eur}</div>
           <div className={`rec ${recClass}`}>Recommendation: {result.recommendation}</div>
         </div>
       )}
