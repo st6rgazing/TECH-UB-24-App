@@ -48,6 +48,7 @@ td {
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:nth-child(even) { background: #f7f9fc; }
 tbody tr:hover { background: #edf3ff; }
+.totals-row td { font-weight: 700; }
 
 form { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 label { display: flex; flex-direction: column; font-size: 0.9rem; }

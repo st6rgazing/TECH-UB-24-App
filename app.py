@@ -11,6 +11,8 @@ SAMPLE_ROWS = [
     {"date": "2021-01-02", "time": "09:12", "ticket_number": 2, "article": "PAIN AU CHOCOLAT",  "quantity": 2, "unit_price": "€1.20"},
     {"date": "2021-01-02", "time": "10:33", "ticket_number": 3, "article": "CROISSANT",          "quantity": 3, "unit_price": "€1.10"},
 ]
+for row in SAMPLE_ROWS:
+    row["line_total_eur"] = round(row["quantity"] * float(row["unit_price"].lstrip("€")), 2)
 
 
 @app.route("/api/sample")

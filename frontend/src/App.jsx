@@ -56,11 +56,11 @@ export default function App() {
       <h2>Sample: Bakery Sales Table</h2>
       <table>
         <thead>
-          <tr><th>Date</th><th>Time</th><th>Article</th><th>Qty</th><th>Unit Price</th></tr>
+          <tr><th>Date</th><th>Time</th><th>Article</th><th>Qty</th><th>Unit Price</th><th>Line total</th></tr>
         </thead>
         <tbody>
           {sampleRows === null ? (
-            <tr><td colSpan={5}>Loading…</td></tr>
+            <tr><td colSpan={6}>Loading…</td></tr>
           ) : sampleRows.map((row, i) => (
             <tr key={i}>
               <td>{row.date}</td>
@@ -68,8 +68,19 @@ export default function App() {
               <td>{row.article}</td>
               <td>{row.quantity}</td>
               <td>{row.unit_price}</td>
+              <td>€{Number(row.line_total_eur).toFixed(2)}</td>
             </tr>
           ))}
+          {sampleRows !== null && (
+            <tr className="totals-row">
+              <td>Total</td>
+              <td></td>
+              <td></td>
+              <td>{sampleRows.reduce((sum, row) => sum + row.quantity, 0)}</td>
+              <td></td>
+              <td>€{sampleRows.reduce((sum, row) => sum + Number(row.line_total_eur), 0).toFixed(2)}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
