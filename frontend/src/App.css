@@ -57,7 +57,7 @@ input, select { margin-top: 4px; padding: 5px; border: 1px solid #ccc; border-ra
 button {
   grid-column: span 2;
   padding: 10px;
-  background: #ec4899;
+  background: #ec9248ef;
   color: #fff;
   border: none;
   border-radius: 4px;
