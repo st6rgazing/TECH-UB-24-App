@@ -52,7 +52,7 @@ body {
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1;
-  color: var(--text);
+  color: var(--accent);
 }
 
 .day-label {
@@ -325,6 +325,9 @@ body {
 .timing-strong {
   font-weight: 600;
   color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 5px;
+  border-radius: 3px;
 }
 
 .timing-sep {

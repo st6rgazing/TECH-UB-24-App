@@ -198,8 +198,6 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
             )}
 
             <div className="row-timing">
-              <span>Sells out {fmt(product.sell_out_hour, product.sell_out_minute)}</span>
-              <span className="timing-sep">·</span>
               <span>Start <span className="timing-strong">{fmt(start.h, start.m)}</span></span>
               <span className="timing-sep">·</span>
               {editingBatch ? (
