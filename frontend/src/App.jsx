@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import './App.css'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -11,6 +11,14 @@ const DEFAULT_BATCH_MINS = {
   'BAGUETTE':              120,
 }
 
+const DEFAULT_BATCH_SIZES = {
+  'TRADITIONAL BAGUETTE': 12,
+  'CROISSANT':             12,
+  'PAIN AU CHOCOLAT':      12,
+  'BANETTE':               12,
+  'BAGUETTE':              12,
+}
+
 function fmt(h, m) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
@@ -19,10 +27,11 @@ function titleCase(s) {
   return s.split(' ').map(w => w[0] + w.slice(1).toLowerCase()).join(' ')
 }
 
-function batchRec(qty) {
-  const full = Math.floor(qty / 12)
-  const half = qty % 12 >= 6 ? 1 : 0
-  return { full, half, total: full * 12 + half * 6 }
+function batchRec(qty, batchSize = 12) {
+  const full = Math.floor(qty / batchSize)
+  const halfSize = Math.floor(batchSize / 2)
+  const half = qty % batchSize >= halfSize && halfSize > 0 ? 1 : 0
+  return { full, half, total: full * batchSize + half * halfSize }
 }
 
 function startTime(sellH, sellM, batchMins) {
@@ -46,12 +55,65 @@ function Toggle({ checked, onChange }) {
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts }) {
+function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSizes, onClose }) {
+  const close = useCallback(onClose, [onClose])
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') close() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [close])
+
+  return (
+    <div className="modal-overlay" onClick={close}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <span className="modal-title">Batch settings</span>
+          <button className="modal-close" onClick={close}>✕</button>
+        </div>
+        <div className="modal-col-row">
+          <span />
+          <span className="modal-col-hd">Duration</span>
+          <span className="modal-col-hd">Items/batch</span>
+        </div>
+        {Object.keys(DEFAULT_BATCH_MINS).map(name => (
+          <div key={name} className="modal-row">
+            <span className="modal-row-name">{titleCase(name)}</span>
+            <div className="modal-input-group">
+              <input
+                type="number" min="15" max="480"
+                value={batchDurations[name] ?? DEFAULT_BATCH_MINS[name]}
+                onChange={e => {
+                  const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
+                  setBatchDurations(d => ({ ...d, [name]: v }))
+                }}
+              />
+              <span className="modal-unit">min</span>
+            </div>
+            <div className="modal-input-group">
+              <input
+                type="number" min="1" max="100"
+                value={batchSizes[name] ?? DEFAULT_BATCH_SIZES[name]}
+                onChange={e => {
+                  const v = Math.max(1, Math.min(100, Number(e.target.value) || 1))
+                  setBatchSizes(d => ({ ...d, [name]: v }))
+                }}
+              />
+              <span className="modal-unit">items</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize }) {
   const [editing, setEditing] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
 
   const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
-  const { full, half } = batchRec(adjQty)
+  const { full, half } = batchRec(adjQty, batchSize)
   const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
 
   function saveEdit() {
@@ -109,7 +171,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
                   className="timing-edit"
                   onClick={() => { setDraftMins(batchMins); setEditing(true) }}
                 >
-                  Batch {fmtBatch(batchMins)} · edit
+                  Batch {fmtBatch(batchMins)} · ✎
                 </button>
               )}
             </div>
@@ -124,18 +186,8 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
       </div>
 
       <div className="row-adj">
-        <button
-          className="adj-btn up"
-          onClick={() => onAdjust(1)}
-          disabled={adjustment >= 3}
-          title="Increase estimate"
-        >↑</button>
-        <button
-          className="adj-btn down"
-          onClick={() => onAdjust(-1)}
-          disabled={adjustment <= -3}
-          title="Decrease estimate"
-        >↓</button>
+        <button className="adj-btn up" onClick={() => onAdjust(1)} disabled={adjustment >= 3} title="Increase estimate">↑</button>
+        <button className="adj-btn down" onClick={() => onAdjust(-1)} disabled={adjustment <= -3} title="Decrease estimate">↓</button>
       </div>
     </div>
   )
@@ -147,8 +199,10 @@ export default function App() {
   const [sortBy, setSortBy] = useState('urgency')
   const [adjustments, setAdjustments] = useState({})
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
-  const [sampleRows, setSampleRows] = useState(null)
+  const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
+  const [showBatchModal, setShowBatchModal] = useState(false)
+  const [sampleRows, setSampleRows] = useState(null)
 
   const todayDow = (new Date().getDay() + 6) % 7
 
@@ -177,6 +231,16 @@ export default function App() {
 
   return (
     <>
+      {showBatchModal && (
+        <BatchModal
+          batchDurations={batchDurations}
+          setBatchDurations={setBatchDurations}
+          batchSizes={batchSizes}
+          setBatchSizes={setBatchSizes}
+          onClose={() => setShowBatchModal(false)}
+        />
+      )}
+
       <div className="plan-header">
         <div className="header-title">
           <h1>MISE</h1>
@@ -215,7 +279,6 @@ export default function App() {
         ))}
       </div>
 
-      {/* ── Plan ────────────────────────────────────────────────────────── */}
       {page === 'plan' && (
         forecast ? (
           <div className="product-list">
@@ -229,6 +292,7 @@ export default function App() {
                 batchMins={batchDurations[p.name] || 120}
                 onBatchChange={mins => setBatchDurations(d => ({ ...d, [p.name]: mins }))}
                 showBatchCounts={showBatchCounts}
+                batchSize={batchSizes[p.name] || 12}
               />
             ))}
           </div>
@@ -237,7 +301,6 @@ export default function App() {
         )
       )}
 
-      {/* ── Sales ───────────────────────────────────────────────────────── */}
       {page === 'sales' && (
         <table>
           <thead>
@@ -271,29 +334,14 @@ export default function App() {
         </table>
       )}
 
-      {/* ── Settings ────────────────────────────────────────────────────── */}
       {page === 'settings' && (
         <div className="settings-page">
           <div className="settings-group">
-            <div className="settings-group-label">Batch duration</div>
-            {Object.keys(DEFAULT_BATCH_MINS).map(name => (
-              <div key={name} className="settings-row">
-                <span className="settings-row-name">{titleCase(name)}</span>
-                <div className="settings-row-control">
-                  <input
-                    type="number"
-                    min="15"
-                    max="480"
-                    value={batchDurations[name] ?? DEFAULT_BATCH_MINS[name]}
-                    onChange={e => {
-                      const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
-                      setBatchDurations(d => ({ ...d, [name]: v }))
-                    }}
-                  />
-                  <span className="settings-unit">min</span>
-                </div>
-              </div>
-            ))}
+            <div className="settings-group-label">Batch settings</div>
+            <div className="settings-row">
+              <span className="settings-row-name">Duration &amp; items per batch</span>
+              <button className="settings-open-btn" onClick={() => setShowBatchModal(true)}>Edit</button>
+            </div>
           </div>
 
           <div className="settings-group">
