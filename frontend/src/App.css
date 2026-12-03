@@ -560,6 +560,120 @@ body {
 }
 .settings-open-btn:hover { border-color: var(--accent); color: var(--accent); }
 
+/* ── Demo mode ──────────────────────────────────────────────────────────── */
+
+.day-label-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.day-label-btn:hover { color: var(--text); }
+.day-label-btn.demo-active { color: var(--accent); }
+
+.demo-caret {
+  font-size: 0.6rem;
+  opacity: 0.5;
+  line-height: 1;
+}
+
+.demo-panel {
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 6px;
+  padding: 20px 24px;
+  margin-bottom: 28px;
+}
+
+.demo-panel-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 24px;
+}
+
+.demo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.demo-toggle-field {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.demo-field-label {
+  font-size: 0.78rem;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.demo-field select {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.84rem;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: white;
+  color: var(--text);
+  outline: none;
+  width: 100%;
+}
+.demo-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.demo-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+  height: 4px;
+  cursor: pointer;
+}
+
+.demo-slider-val {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--accent);
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-effect {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* ── Recent sales ───────────────────────────────────────────────────────── */
 
 .section-label {

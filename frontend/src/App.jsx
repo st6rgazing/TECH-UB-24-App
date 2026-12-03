@@ -116,13 +116,13 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange }) {
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, demult }) {
   const [editingBatch, setEditingBatch] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
 
-  const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
+  const adjQty = Math.round(product.predicted_qty * (demult ?? 1) * (1 + adjustment * 0.1))
   const needToBake = Math.max(0, adjQty - onHand)
   const hasOnHand = onHand > 0
   const displayQty = hasOnHand ? needToBake : adjQty
@@ -253,10 +253,32 @@ export default function App() {
   const [onHand, setOnHand] = useState({})
   const [sampleRows, setSampleRows] = useState(null)
 
+  // Demo mode
+  const [demoOpen, setDemoOpen] = useState(false)
+  const [demoDow, setDemoDow] = useState(() => (new Date().getDay() + 6) % 7)
+  const [demoTemp, setDemoTemp] = useState(12)
+  const [demoPrecip, setDemoPrecip] = useState(0)
+  const [demoHoliday, setDemoHoliday] = useState(false)
+  const [demoVacances, setDemoVacances] = useState(false)
+
   const todayDow = (new Date().getDay() + 6) % 7
+  const activeDow = demoOpen ? demoDow : todayDow
+
+  // Simple client-side multiplier for demo mode
+  function demoMultiplier() {
+    if (!demoOpen) return 1
+    let m = 1
+    if (demoTemp < 5)  m *= 0.88
+    if (demoTemp > 20) m *= 1.10
+    if (demoPrecip > 5)  m *= 0.92
+    if (demoPrecip > 15) m *= 0.85
+    if (demoHoliday)  m *= 0.75
+    if (demoVacances) m *= 1.15
+    return m
+  }
 
   useEffect(() => {
-    fetch(`/api/daily-forecast?dow=${todayDow}`)
+    fetch(`/api/daily-forecast?dow=${activeDow}`)
       .then(r => r.json())
       .then(data => {
         setForecast(data)
@@ -264,7 +286,7 @@ export default function App() {
         setOnHand(Object.fromEntries(data.products.map(p => [p.name, 0])))
       })
     fetch('/api/sample').then(r => r.json()).then(setSampleRows)
-  }, [])
+  }, [activeDow])
 
   function handleAdjust(name, delta) {
     setAdjustments(a => ({ ...a, [name]: Math.max(-3, Math.min(3, (a[name] || 0) + delta)) }))
@@ -274,8 +296,13 @@ export default function App() {
     setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
   }
 
+  const mult = demoMultiplier()
+
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
+    const aqty = Math.round(a.predicted_qty * mult * (1 + (adjustments[a.name] || 0) * 0.1))
+    const bqty = Math.round(b.predicted_qty * mult * (1 + (adjustments[b.name] || 0) * 0.1))
     if (sortBy === 'price') return b.unit_price_eur - a.unit_price_eur
+    if (sortBy === 'qty') return bqty - aqty
     if (sortBy === 'sellout')
       return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
     const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
@@ -299,7 +326,14 @@ export default function App() {
         <div className="header-title">
           <h1>MISE</h1>
           {page === 'plan' && (
-            <p className="day-label">Production Plan — {DAYS[todayDow]}</p>
+            <button
+              className={`day-label-btn${demoOpen ? ' demo-active' : ''}`}
+              onClick={() => setDemoOpen(o => !o)}
+              title="Click to explore model parameters"
+            >
+              Production Plan — {DAYS[demoOpen ? demoDow : todayDow]}
+              <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
+            </button>
           )}
         </div>
         {page === 'plan' && (
@@ -318,6 +352,58 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {page === 'plan' && demoOpen && (
+        <div className="demo-panel">
+          <div className="demo-panel-label">Model parameters — demo mode</div>
+          <div className="demo-grid">
+            <label className="demo-field">
+              <span className="demo-field-label">Day</span>
+              <select
+                value={demoDow}
+                onChange={e => setDemoDow(Number(e.target.value))}
+              >
+                {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
+              </select>
+            </label>
+            <label className="demo-field">
+              <span className="demo-field-label">Temperature</span>
+              <div className="demo-slider-row">
+                <input
+                  type="range" min="-5" max="35" step="1"
+                  value={demoTemp}
+                  onChange={e => setDemoTemp(Number(e.target.value))}
+                />
+                <span className="demo-slider-val">{demoTemp}°C</span>
+              </div>
+            </label>
+            <label className="demo-field">
+              <span className="demo-field-label">Precipitation</span>
+              <div className="demo-slider-row">
+                <input
+                  type="range" min="0" max="30" step="1"
+                  value={demoPrecip}
+                  onChange={e => setDemoPrecip(Number(e.target.value))}
+                />
+                <span className="demo-slider-val">{demoPrecip}mm</span>
+              </div>
+            </label>
+            <label className="demo-field demo-toggle-field">
+              <span className="demo-field-label">Public holiday</span>
+              <Toggle checked={demoHoliday} onChange={setDemoHoliday} />
+            </label>
+            <label className="demo-field demo-toggle-field">
+              <span className="demo-field-label">School holidays</span>
+              <Toggle checked={demoVacances} onChange={setDemoVacances} />
+            </label>
+          </div>
+          {mult !== 1 && (
+            <div className="demo-effect">
+              Demand {mult > 1 ? `+${Math.round((mult - 1) * 100)}%` : `${Math.round((mult - 1) * 100)}%`} vs baseline
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="tab-bar">
         {[
@@ -349,6 +435,7 @@ export default function App() {
                 batchSize={batchSizes[p.name] || 12}
                 onHand={onHand[p.name] || 0}
                 onHandChange={val => handleOnHand(p.name, val)}
+                demult={mult}
               />
             ))}
           </div>
