@@ -108,19 +108,42 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize }) {
-  const [editing, setEditing] = useState(false)
+function PencilIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8.5 1.5L10.5 3.5L4 10H2V8L8.5 1.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  )
+}
+
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange }) {
+  const [editingBatch, setEditingBatch] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
+  const [editingOnHand, setEditingOnHand] = useState(false)
+  const [draftOnHand, setDraftOnHand] = useState(onHand)
 
   const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
-  const { full, half } = batchRec(adjQty, batchSize)
+  const needToBake = Math.max(0, adjQty - onHand)
+  const hasOnHand = onHand > 0
+  const displayQty = hasOnHand ? needToBake : adjQty
+  const isUrgent = hasOnHand && needToBake > adjQty * 0.6
+  const isCovered = hasOnHand && needToBake === 0
+
+  const { full, half } = batchRec(displayQty, batchSize)
   const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
 
-  function saveEdit() {
+  function saveBatch() {
     const v = Math.max(15, Math.min(480, Number(draftMins)))
     onBatchChange(v)
     setDraftMins(v)
-    setEditing(false)
+    setEditingBatch(false)
+  }
+
+  function saveOnHand() {
+    const v = Math.max(0, Number(draftOnHand) || 0)
+    onHandChange(v)
+    setDraftOnHand(v)
+    setEditingOnHand(false)
   }
 
   const batchStr = [
@@ -140,8 +163,33 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
 
         <div className="row-body">
           <div className="row-qty-block">
-            <span className="row-qty">{adjQty}</span>
-            <span className="row-qty-unit">units</span>
+            <span className={`row-qty${isUrgent ? ' urgent' : isCovered ? ' covered' : ''}`}>
+              {displayQty}
+            </span>
+            <div className="row-qty-meta">
+              <span className="row-qty-unit">{hasOnHand ? 'to bake' : 'units'}</span>
+              <div className="on-hand-row">
+                {editingOnHand ? (
+                  <span className="on-hand-edit">
+                    <span className="on-hand-label">on hand</span>
+                    <input
+                      type="number" min="0"
+                      value={draftOnHand}
+                      onChange={e => setDraftOnHand(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') saveOnHand(); if (e.key === 'Escape') setEditingOnHand(false) }}
+                      onBlur={saveOnHand}
+                      autoFocus
+                    />
+                  </span>
+                ) : (
+                  <button className="on-hand-btn" onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
+                    <span className="on-hand-label">on hand</span>
+                    <span className="on-hand-val">{onHand}</span>
+                    <span className="on-hand-icon"><PencilIcon /></span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="row-info">
@@ -154,24 +202,24 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
               <span className="timing-sep">·</span>
               <span>Start <span className="timing-strong">{fmt(start.h, start.m)}</span></span>
               <span className="timing-sep">·</span>
-              {editing ? (
+              {editingBatch ? (
                 <span className="batch-edit-inline">
                   <input
                     type="number" min="15" max="480"
                     value={draftMins}
                     onChange={e => setDraftMins(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && saveEdit()}
+                    onKeyDown={e => e.key === 'Enter' && saveBatch()}
                     autoFocus
                   />
                   <span className="batch-unit">min</span>
-                  <button className="save-btn" onClick={saveEdit}>Save</button>
+                  <button className="save-btn" onClick={saveBatch}>Save</button>
                 </span>
               ) : (
                 <button
                   className="timing-edit"
-                  onClick={() => { setDraftMins(batchMins); setEditing(true) }}
+                  onClick={() => { setDraftMins(batchMins); setEditingBatch(true) }}
                 >
-                  Batch {fmtBatch(batchMins)} · ✎
+                  Batch {fmtBatch(batchMins)} · <PencilIcon />
                 </button>
               )}
             </div>
@@ -202,6 +250,7 @@ export default function App() {
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
   const [showBatchModal, setShowBatchModal] = useState(false)
+  const [onHand, setOnHand] = useState({})
   const [sampleRows, setSampleRows] = useState(null)
 
   const todayDow = (new Date().getDay() + 6) % 7
@@ -212,12 +261,17 @@ export default function App() {
       .then(data => {
         setForecast(data)
         setAdjustments(Object.fromEntries(data.products.map(p => [p.name, 0])))
+        setOnHand(Object.fromEntries(data.products.map(p => [p.name, 0])))
       })
     fetch('/api/sample').then(r => r.json()).then(setSampleRows)
   }, [])
 
   function handleAdjust(name, delta) {
     setAdjustments(a => ({ ...a, [name]: Math.max(-3, Math.min(3, (a[name] || 0) + delta)) }))
+  }
+
+  function handleOnHand(name, val) {
+    setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
   }
 
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
@@ -293,6 +347,8 @@ export default function App() {
                 onBatchChange={mins => setBatchDurations(d => ({ ...d, [p.name]: mins }))}
                 showBatchCounts={showBatchCounts}
                 batchSize={batchSizes[p.name] || 12}
+                onHand={onHand[p.name] || 0}
+                onHandChange={val => handleOnHand(p.name, val)}
               />
             ))}
           </div>
