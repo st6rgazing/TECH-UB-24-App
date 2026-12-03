@@ -320,6 +320,11 @@ export default function App() {
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
     if (sortBy === 'sellout')
       return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
+    if (sortBy === 'qty') {
+      const aq = Math.round(a.predicted_qty * mult * (1 + (adjustments[a.name] || 0) * 0.1))
+      const bq = Math.round(b.predicted_qty * mult * (1 + (adjustments[b.name] || 0) * 0.1))
+      return bq - aq
+    }
     const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
     const bS = startTime(b.sell_out_hour, b.sell_out_minute, batchDurations[b.name] || 120)
     return (aS.h * 60 + aS.m) - (bS.h * 60 + bS.m)
@@ -356,6 +361,7 @@ export default function App() {
             {[
               { key: 'start',   label: 'Start time' },
               { key: 'sellout', label: 'Sell-out' },
+              { key: 'qty',     label: 'Quantity' },
             ].map(({ key, label }) => (
               <button
                 key={key}
