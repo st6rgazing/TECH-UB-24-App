@@ -252,6 +252,7 @@ export default function App() {
   const [showBatchModal, setShowBatchModal] = useState(false)
   const [onHand, setOnHand] = useState({})
   const [sampleRows, setSampleRows] = useState(null)
+  const [localSales, setLocalSales] = useState([])
 
   // Demo mode
   const [demoOpen, setDemoOpen] = useState(false)
@@ -294,6 +295,20 @@ export default function App() {
 
   function handleOnHand(name, val) {
     setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
+  }
+
+  function handleSale(name, price) {
+    const now = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+    const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`
+    setOnHand(h => ({ ...h, [name]: Math.max(0, (h[name] || 0) - 1) }))
+    setLocalSales(s => [...s, {
+      date: dateStr, time: timeStr, article: name,
+      quantity: 1, unit_price: `€${price.toFixed(2)}`,
+      line_total_eur: price.toFixed(2),
+      _local: true,
+    }])
   }
 
   const mult = demoMultiplier()
@@ -445,36 +460,57 @@ export default function App() {
       )}
 
       {page === 'sales' && (
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th><th>Time</th><th>Article</th>
-              <th>Qty</th><th>Unit price</th><th>Line total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sampleRows === null ? (
-              <tr><td colSpan={6}>Loading…</td></tr>
-            ) : sampleRows.map((row, i) => (
-              <tr key={i}>
-                <td>{row.date}</td>
-                <td>{row.time}</td>
-                <td>{row.article}</td>
-                <td>{row.quantity}</td>
-                <td>{row.unit_price}</td>
-                <td>€{Number(row.line_total_eur).toFixed(2)}</td>
+        <>
+          <div className="quick-add-bar">
+            <span className="quick-add-label">Quick add</span>
+            {forecast ? forecast.products.map(p => (
+              <button
+                key={p.name}
+                className="quick-add-btn"
+                onClick={() => handleSale(p.name, p.unit_price_eur)}
+              >
+                + {titleCase(p.name)}
+              </button>
+            )) : null}
+          </div>
+
+          {localSales.length > 0 && (
+            <div className="local-sales-note">
+              {localSales.length} sale{localSales.length !== 1 ? 's' : ''} recorded this session
+            </div>
+          )}
+
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th>Time</th><th>Article</th>
+                <th>Qty</th><th>Unit price</th><th>Line total</th>
               </tr>
-            ))}
-            {sampleRows !== null && (
-              <tr className="totals-row">
-                <td>Total</td><td /><td />
-                <td>{sampleRows.reduce((s, r) => s + r.quantity, 0)}</td>
-                <td />
-                <td>€{sampleRows.reduce((s, r) => s + Number(r.line_total_eur), 0).toFixed(2)}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sampleRows === null ? (
+                <tr><td colSpan={6}>Loading…</td></tr>
+              ) : [...localSales].reverse().concat(sampleRows).map((row, i) => (
+                <tr key={i} className={row._local ? 'local-row' : ''}>
+                  <td>{row.date}</td>
+                  <td>{row.time}</td>
+                  <td>{titleCase(row.article)}</td>
+                  <td>{row.quantity}</td>
+                  <td>{row.unit_price}</td>
+                  <td>€{Number(row.line_total_eur).toFixed(2)}</td>
+                </tr>
+              ))}
+              {sampleRows !== null && (
+                <tr className="totals-row">
+                  <td>Total</td><td /><td />
+                  <td>{[...localSales, ...sampleRows].reduce((s, r) => s + r.quantity, 0)}</td>
+                  <td />
+                  <td>€{[...localSales, ...sampleRows].reduce((s, r) => s + Number(r.line_total_eur), 0).toFixed(2)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </>
       )}
 
       {page === 'settings' && (

@@ -674,6 +674,58 @@ body {
   color: var(--accent);
 }
 
+/* ── Quick-add sales bar ────────────────────────────────────────────────── */
+
+.quick-add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.quick-add-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+
+.quick-add-btn {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.82rem;
+  padding: 5px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.quick-add-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.quick-add-btn:active {
+  background: var(--accent);
+  color: white;
+}
+
+.local-sales-note {
+  font-size: 0.78rem;
+  color: var(--accent);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.local-row td {
+  color: var(--text);
+  font-weight: 500;
+}
+
 /* ── Recent sales ───────────────────────────────────────────────────────── */
 
 .section-label {
