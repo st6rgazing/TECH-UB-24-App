@@ -34,32 +34,38 @@ body {
   padding: 52px 24px 80px;
 }
 
-/* ── Header ─────────────────────────────────────────────────────────────── */
+/* ── Top nav ─────────────────────────────────────────────────────────────── */
 
-.plan-header {
+.app-nav {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 40px;
-  flex-wrap: wrap;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
 }
 
-.header-title h1 {
+.app-nav h1 {
   font-family: 'EB Garamond', Georgia, serif;
   font-style: italic;
-  font-size: 2.25rem;
+  font-size: 2rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1;
   color: var(--accent);
+  padding-bottom: 10px;
 }
 
-.day-label {
-  margin-top: 5px;
-  color: var(--text-2);
-  font-size: 0.875rem;
-  font-weight: 400;
+/* ── Plan sub-header (day label + sort) ─────────────────────────────────── */
+
+.plan-subheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
 }
 
 /* ── Sort bar ───────────────────────────────────────────────────────────── */
@@ -68,7 +74,6 @@ body {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding-top: 8px;
 }
 
 .sort-btn {
@@ -96,12 +101,10 @@ body {
   font-size: 0.9rem;
 }
 
-/* ── Tab bar ────────────────────────────────────────────────────────────── */
+/* ── Tab bar (inside .app-nav) ──────────────────────────────────────────── */
 
 .tab-bar {
   display: flex;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 36px;
   gap: 0;
 }
 
@@ -111,7 +114,7 @@ body {
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   padding: 8px 0 10px;
-  margin-right: 28px;
+  margin-left: 24px;
   font-family: inherit;
   font-size: 0.875rem;
   font-weight: 400;
@@ -554,6 +557,42 @@ body {
   min-width: 24px;
 }
 
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-cancel {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.84rem;
+  padding: 7px 16px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.modal-cancel:hover { border-color: var(--text-2); }
+
+.modal-save {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.84rem;
+  padding: 7px 20px;
+  background: var(--accent);
+  border: none;
+  border-radius: 4px;
+  color: white;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+.modal-save:hover { background: #1E3429; }
+
 .settings-open-btn {
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 0.82rem;
@@ -574,7 +613,6 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 5px;
   background: none;
   border: none;
   padding: 0;
@@ -901,9 +939,9 @@ tbody tr:hover td { background: var(--surface); }
 @media (max-width: 600px) {
   #root { padding: 32px 16px 60px; }
 
-  .plan-header { margin-bottom: 28px; gap: 16px; }
-
-  .header-title h1 { font-size: 1.9rem; }
+  .app-nav { margin-bottom: 20px; }
+  .app-nav h1 { font-size: 1.7rem; }
+  .plan-subheader { margin-bottom: 20px; gap: 12px; }
 
   .row { gap: 10px; padding: 22px 0; }
 
@@ -942,20 +980,20 @@ tbody tr:hover td { background: var(--surface); }
   /* hide everything interactive */
   .sort-bar, .tab-bar, .row-adj, .on-hand-icon,
   .timing-edit, .save-btn, .batch-edit-inline,
-  .demo-panel, .plan-header .sort-bar,
-  .print-btn { display: none !important; }
+  .demo-panel, .print-btn { display: none !important; }
 
   body { background: white; color: black; font-size: 11pt; }
 
   #root { max-width: 100%; padding: 0; }
 
-  .plan-header {
-    margin-bottom: 12mm;
+  .app-nav {
+    margin-bottom: 8mm;
     border-bottom: 0.5pt solid #ccc;
     padding-bottom: 4mm;
   }
+  .app-nav h1 { font-size: 22pt; color: black; }
 
-  .header-title h1 { font-size: 22pt; color: black; }
+  .plan-subheader { margin-bottom: 6mm; }
   .day-label-btn { color: #555; font-size: 10pt; pointer-events: none; }
   .demo-caret { display: none; }
 

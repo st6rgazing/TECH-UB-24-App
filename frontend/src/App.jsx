@@ -56,6 +56,9 @@ function Toggle({ checked, onChange }) {
 }
 
 function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSizes, onClose }) {
+  const [draftDurations, setDraftDurations] = useState({ ...batchDurations })
+  const [draftSizes, setDraftSizes] = useState({ ...batchSizes })
+
   const close = useCallback(onClose, [onClose])
 
   useEffect(() => {
@@ -63,6 +66,12 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [close])
+
+  function save() {
+    setBatchDurations(draftDurations)
+    setBatchSizes(draftSizes)
+    close()
+  }
 
   return (
     <div className="modal-overlay" onClick={close}>
@@ -82,10 +91,10 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
             <div className="modal-input-group">
               <input
                 type="number" min="15" max="480"
-                value={batchDurations[name] ?? DEFAULT_BATCH_MINS[name]}
+                value={draftDurations[name] ?? DEFAULT_BATCH_MINS[name]}
                 onChange={e => {
                   const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
-                  setBatchDurations(d => ({ ...d, [name]: v }))
+                  setDraftDurations(d => ({ ...d, [name]: v }))
                 }}
               />
               <span className="modal-unit">min</span>
@@ -93,16 +102,20 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
             <div className="modal-input-group">
               <input
                 type="number" min="1" max="100"
-                value={batchSizes[name] ?? DEFAULT_BATCH_SIZES[name]}
+                value={draftSizes[name] ?? DEFAULT_BATCH_SIZES[name]}
                 onChange={e => {
                   const v = Math.max(1, Math.min(100, Number(e.target.value) || 1))
-                  setBatchSizes(d => ({ ...d, [name]: v }))
+                  setDraftSizes(d => ({ ...d, [name]: v }))
                 }}
               />
               <span className="modal-unit">items</span>
             </div>
           </div>
         ))}
+        <div className="modal-footer">
+          <button className="modal-cancel" onClick={close}>Cancel</button>
+          <button className="modal-save" onClick={save}>Save</button>
+        </div>
       </div>
     </div>
   )
@@ -110,11 +123,15 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
 
 function PrintIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="3" y="1" width="10" height="6" rx="1" stroke="currentColor" strokeWidth="1.2"/>
-      <rect x="3" y="9" width="10" height="6" rx="1" stroke="currentColor" strokeWidth="1.2"/>
-      <path d="M3 7h10" stroke="currentColor" strokeWidth="1.2"/>
-      <circle cx="12" cy="8.5" r="0.75" fill="currentColor"/>
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      {/* paper going in (top) */}
+      <rect x="6" y="1" width="8" height="5" rx="1" stroke="currentColor" strokeWidth="1.4"/>
+      {/* printer body */}
+      <rect x="2" y="6" width="16" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
+      {/* output tray / paper coming out */}
+      <rect x="6" y="11" width="8" height="6" rx="1" stroke="currentColor" strokeWidth="1.4" fill="white"/>
+      {/* ink dot */}
+      <circle cx="15" cy="10" r="1" fill="currentColor"/>
     </svg>
   )
 }
@@ -361,21 +378,33 @@ export default function App() {
         />
       )}
 
-      <div className="plan-header">
-        <div className="header-title">
-          <h1>MISE</h1>
-          {page === 'plan' && (
+      <div className="app-nav">
+        <h1>MISE</h1>
+        <div className="tab-bar">
+          {[
+            { key: 'plan',     label: 'Plan' },
+            { key: 'sales',    label: 'Sales' },
+            { key: 'settings', label: 'Settings' },
+          ].map(({ key, label }) => (
             <button
-              className={`day-label-btn${demoOpen ? ' demo-active' : ''}`}
-              onClick={() => setDemoOpen(o => !o)}
-              title="Click to explore model parameters"
-            >
-              Production Plan — {DAYS[demoOpen ? demoDow : todayDow]}
-              <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
-            </button>
-          )}
+              key={key}
+              className={`tab-btn${page === key ? ' active' : ''}`}
+              onClick={() => setPage(key)}
+            >{label}</button>
+          ))}
         </div>
-        {page === 'plan' && (
+      </div>
+
+      {page === 'plan' && (
+        <div className="plan-subheader">
+          <button
+            className={`day-label-btn${demoOpen ? ' demo-active' : ''}`}
+            onClick={() => setDemoOpen(o => !o)}
+            title="Click to explore model parameters"
+          >
+            Production Plan — {DAYS[demoOpen ? demoDow : todayDow]}
+            <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
+          </button>
           <div className="sort-bar">
             {[
               { key: 'start',   label: 'Start time' },
@@ -392,8 +421,8 @@ export default function App() {
               <PrintIcon />
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {page === 'plan' && demoOpen && (
         <div className="demo-panel">
@@ -446,20 +475,6 @@ export default function App() {
           )}
         </div>
       )}
-
-      <div className="tab-bar">
-        {[
-          { key: 'plan',     label: 'Plan' },
-          { key: 'sales',    label: 'Sales' },
-          { key: 'settings', label: 'Settings' },
-        ].map(({ key, label }) => (
-          <button
-            key={key}
-            className={`tab-btn${page === key ? ' active' : ''}`}
-            onClick={() => setPage(key)}
-          >{label}</button>
-        ))}
-      </div>
 
       {page === 'plan' && (
         forecast ? (
