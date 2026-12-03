@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from flask import Flask, jsonify, request, send_from_directory
 from model import predict
 
@@ -13,6 +14,51 @@ SAMPLE_ROWS = [
 ]
 for row in SAMPLE_ROWS:
     row["line_total_eur"] = round(row["quantity"] * float(row["unit_price"].lstrip("€")), 2)
+
+
+# Predicted daily qty per product per weekday (Mon=0 … Sun=6), from model v2.
+_QTY = {
+    "TRADITIONAL BAGUETTE": [186, 153, 176, 165, 161, 231, 291],
+    "CROISSANT":             [ 40,  30,  34,  35,  37,  60, 104],
+    "PAIN AU CHOCOLAT":      [ 34,  29,  31,  32,  37,  49,  80],
+    "BANETTE":               [ 36,  31,  33,  36,  34,  43,  52],
+    "BAGUETTE":              [ 34,  31,  30,  31,  33,  42,  54],
+}
+_PRICE = {
+    "TRADITIONAL BAGUETTE": 1.23,
+    "CROISSANT":             1.13,
+    "PAIN AU CHOCOLAT":      1.23,
+    "BANETTE":               1.08,
+    "BAGUETTE":              0.93,
+}
+# (hour, minute) when 90 % of daily demand is typically met, per product.
+_SELLOUT = {
+    "TRADITIONAL BAGUETTE": (17,  4),
+    "CROISSANT":             (11, 44),
+    "PAIN AU CHOCOLAT":      (11, 57),
+    "BANETTE":               (13, 49),
+    "BAGUETTE":              (12, 58),
+}
+
+
+@app.route("/api/daily-forecast")
+def daily_forecast():
+    # dow: 0=Mon … 6=Sun. Defaults to today.
+    today_dow = (date.today().weekday())   # Python weekday: 0=Mon
+    dow = int(request.args.get("dow", today_dow))
+    dow = max(0, min(6, dow))
+
+    products = [
+        {
+            "name":           name,
+            "predicted_qty":  _QTY[name][dow],
+            "unit_price_eur": _PRICE[name],
+            "sell_out_hour":  _SELLOUT[name][0],
+            "sell_out_minute": _SELLOUT[name][1],
+        }
+        for name in _QTY
+    ]
+    return jsonify({"dow": dow, "products": products})
 
 
 @app.route("/api/sample")
