@@ -66,6 +66,23 @@ def sample():
     return jsonify(SAMPLE_ROWS)
 
 
+@app.route("/api/demo-multiplier")
+def demo_multiplier():
+    """Compare weather-adjusted revenue to baseline (12°C, 0mm) across all baking hours."""
+    from datetime import date as _date
+    dow = int(request.args.get("dow", 3))
+    temp_c = float(request.args.get("temp_c", 12))
+    precip_mm = float(request.args.get("precip_mm", 0))
+    month = _date.today().month
+
+    hours = range(7, 21)
+    demo_rev  = sum(predict(h, dow, month, temp_c, precip_mm)["predicted_revenue_eur"] for h in hours)
+    base_rev  = sum(predict(h, dow, month, 12.0,   0.0     )["predicted_revenue_eur"] for h in hours)
+
+    ratio = round(demo_rev / base_rev, 4) if base_rev > 0 else 1.0
+    return jsonify({"multiplier": ratio, "demo_revenue_eur": round(demo_rev, 2), "base_revenue_eur": round(base_rev, 2)})
+
+
 @app.route("/api/predict", methods=["POST"])
 def predict_route():
     data = request.get_json()

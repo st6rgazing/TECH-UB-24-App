@@ -108,6 +108,17 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
   )
 }
 
+function PrintIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="3" y="1" width="10" height="6" rx="1" stroke="currentColor" strokeWidth="1.2"/>
+      <rect x="3" y="9" width="10" height="6" rx="1" stroke="currentColor" strokeWidth="1.2"/>
+      <path d="M3 7h10" stroke="currentColor" strokeWidth="1.2"/>
+      <circle cx="12" cy="8.5" r="0.75" fill="currentColor"/>
+    </svg>
+  )
+}
+
 function PencilIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -254,7 +265,9 @@ export default function App() {
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
   const [showBatchModal, setShowBatchModal] = useState(false)
-  const [onHand, setOnHand] = useState({})
+  const [onHand, setOnHand] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('mise-on-hand') || '{}') } catch { return {} }
+  })
   const [sampleRows, setSampleRows] = useState(null)
   const [localSales, setLocalSales] = useState([])
 
@@ -265,33 +278,39 @@ export default function App() {
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
+  const [modelMult, setModelMult] = useState(1)
 
   const todayDow = (new Date().getDay() + 6) % 7
   const activeDow = demoOpen ? demoDow : todayDow
 
-  // Simple client-side multiplier for demo mode
-  function demoMultiplier() {
-    if (!demoOpen) return 1
-    let m = 1
-    if (demoTemp < 5)  m *= 0.88
-    if (demoTemp > 20) m *= 1.10
-    if (demoPrecip > 5)  m *= 0.92
-    if (demoPrecip > 15) m *= 0.85
-    if (demoHoliday)  m *= 0.75
-    if (demoVacances) m *= 1.15
-    return m
-  }
+  // Persist on-hand to localStorage
+  useEffect(() => {
+    localStorage.setItem('mise-on-hand', JSON.stringify(onHand))
+  }, [onHand])
 
+  // Fetch forecast (don't reset on-hand — it's persisted separately)
   useEffect(() => {
     fetch(`/api/daily-forecast?dow=${activeDow}`)
       .then(r => r.json())
       .then(data => {
         setForecast(data)
         setAdjustments(Object.fromEntries(data.products.map(p => [p.name, 0])))
-        setOnHand(Object.fromEntries(data.products.map(p => [p.name, 0])))
       })
     fetch('/api/sample').then(r => r.json()).then(setSampleRows)
   }, [activeDow])
+
+  // Wire demo sliders to real model
+  useEffect(() => {
+    if (!demoOpen) { setModelMult(1); return }
+    fetch(`/api/demo-multiplier?dow=${demoDow}&temp_c=${demoTemp}&precip_mm=${demoPrecip}`)
+      .then(r => r.json())
+      .then(d => {
+        let m = d.multiplier
+        if (demoHoliday)  m *= 0.75
+        if (demoVacances) m *= 1.15
+        setModelMult(m)
+      })
+  }, [demoOpen, demoDow, demoTemp, demoPrecip, demoHoliday, demoVacances])
 
   function handleAdjust(name, delta) {
     setAdjustments(a => ({ ...a, [name]: Math.max(-3, Math.min(3, (a[name] || 0) + delta)) }))
@@ -315,7 +334,7 @@ export default function App() {
     }])
   }
 
-  const mult = demoMultiplier()
+  const mult = modelMult
 
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
     if (sortBy === 'sellout')
@@ -369,6 +388,9 @@ export default function App() {
                 onClick={() => setSortBy(key)}
               >{label}</button>
             ))}
+            <button className="print-btn" onClick={() => window.print()} title="Print production sheet">
+              <PrintIcon />
+            </button>
           </div>
         )}
       </div>
