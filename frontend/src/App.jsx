@@ -406,6 +406,7 @@ export default function App() {
             <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
           </button>
           <div className="sort-bar">
+            <span className="sort-label">Sort by</span>
             {[
               { key: 'start',   label: 'Start time' },
               { key: 'sellout', label: 'Sell-out' },
