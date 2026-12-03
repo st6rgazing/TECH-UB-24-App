@@ -116,7 +116,7 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, demult }) {
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, demult, showSellout }) {
   const [editingBatch, setEditingBatch] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
   const [editingOnHand, setEditingOnHand] = useState(false)
@@ -163,7 +163,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
 
         <div className="row-body">
           <div className="row-qty-block">
-            <span className={`row-qty${isUrgent ? ' urgent' : isCovered ? ' covered' : ''}`}>
+            <span className={`row-qty${isCovered ? ' covered' : ''}`}>
               {displayQty}
             </span>
             <div className="row-qty-meta">
@@ -184,7 +184,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
                 ) : (
                   <button className="on-hand-btn" onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
                     <span className="on-hand-label">on hand</span>
-                    <span className="on-hand-val">{onHand}</span>
+                    <span className={`on-hand-val${isUrgent ? ' urgent' : ''}`}>{onHand}</span>
                     <span className="on-hand-icon"><PencilIcon /></span>
                   </button>
                 )}
@@ -198,6 +198,12 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
             )}
 
             <div className="row-timing">
+              {showSellout && (
+                <>
+                  <span>Sells out {fmt(product.sell_out_hour, product.sell_out_minute)}</span>
+                  <span className="timing-sep">·</span>
+                </>
+              )}
               <span>Start <span className="timing-strong">{fmt(start.h, start.m)}</span></span>
               <span className="timing-sep">·</span>
               {editingBatch ? (
@@ -242,7 +248,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
 export default function App() {
   const [page, setPage] = useState('plan')
   const [forecast, setForecast] = useState(null)
-  const [sortBy, setSortBy] = useState('urgency')
+  const [sortBy, setSortBy] = useState('start')
   const [adjustments, setAdjustments] = useState({})
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
@@ -312,10 +318,6 @@ export default function App() {
   const mult = demoMultiplier()
 
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
-    const aqty = Math.round(a.predicted_qty * mult * (1 + (adjustments[a.name] || 0) * 0.1))
-    const bqty = Math.round(b.predicted_qty * mult * (1 + (adjustments[b.name] || 0) * 0.1))
-    if (sortBy === 'price') return b.unit_price_eur - a.unit_price_eur
-    if (sortBy === 'qty') return bqty - aqty
     if (sortBy === 'sellout')
       return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
     const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
@@ -352,9 +354,8 @@ export default function App() {
         {page === 'plan' && (
           <div className="sort-bar">
             {[
-              { key: 'urgency', label: 'Urgency' },
+              { key: 'start',   label: 'Start time' },
               { key: 'sellout', label: 'Sell-out' },
-              { key: 'price',   label: 'Price' },
             ].map(({ key, label }) => (
               <button
                 key={key}
@@ -449,6 +450,7 @@ export default function App() {
                 onHand={onHand[p.name] || 0}
                 onHandChange={val => handleOnHand(p.name, val)}
                 demult={mult}
+                showSellout={sortBy === 'sellout'}
               />
             ))}
           </div>

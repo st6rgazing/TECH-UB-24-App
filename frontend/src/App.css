@@ -260,6 +260,11 @@ body {
   color: var(--text-2);
 }
 
+.on-hand-val.urgent {
+  color: var(--red);
+  font-weight: 700;
+}
+
 .on-hand-icon {
   opacity: 0.4;
   display: flex;
