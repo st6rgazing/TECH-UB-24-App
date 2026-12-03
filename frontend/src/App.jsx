@@ -126,7 +126,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
   const needToBake = Math.max(0, adjQty - onHand)
   const hasOnHand = onHand > 0
   const displayQty = hasOnHand ? needToBake : adjQty
-  const isUrgent = hasOnHand && needToBake > adjQty * 0.6
+  const isUrgent = hasOnHand && onHand < adjQty * 0.15
   const isCovered = hasOnHand && needToBake === 0
 
   const { full, half } = batchRec(displayQty, batchSize)
