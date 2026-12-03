@@ -37,7 +37,7 @@ function fmtBatch(mins) {
   return m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
-function ProductCard({ rank, product, adjustment, onAdjust, batchMins, onBatchChange }) {
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange }) {
   const [editing, setEditing] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
 
@@ -52,72 +52,82 @@ function ProductCard({ rank, product, adjustment, onAdjust, batchMins, onBatchCh
     setEditing(false)
   }
 
+  const batchStr = [
+    full > 0 && `${full}× full`,
+    half > 0 && `${half}× half`,
+  ].filter(Boolean).join(' · ')
+
   return (
-    <div className="card">
-      <div className="card-top">
-        <span className="rank">#{rank}</span>
-        <span className="product-name">{titleCase(product.name)}</span>
-        <span className="unit-price">€{product.unit_price_eur.toFixed(2)}</span>
-      </div>
+    <div className="row">
+      <div className="row-rank">{rank}</div>
 
-      <div className="qty-row">
-        <span className="qty-num">{adjQty}</span>
-        <span className="qty-label">units today</span>
-      </div>
+      <div className="row-content">
+        <div className="row-header">
+          <span className="row-name">{titleCase(product.name)}</span>
+          <span className="row-price">€{product.unit_price_eur.toFixed(2)}</span>
+        </div>
 
-      <div className="batch-rec">
-        {full > 0 && <span className="batch-tag">{full}× full <span className="batch-size">(12)</span></span>}
-        {half > 0 && <span className="batch-tag">{half}× half <span className="batch-size">(6)</span></span>}
-        {total !== adjQty && <span className="batch-approx">≈ {total} made</span>}
-      </div>
+        <div className="row-body">
+          <div className="row-qty-block">
+            <span className="row-qty">{adjQty}</span>
+            <span className="row-qty-unit">units</span>
+          </div>
 
-      <div className="sellout-row">
-        <span className="sellout-label">
-          Sells out ~{fmt(product.sell_out_hour, product.sell_out_minute)}
-        </span>
-        <div className="adj-btns">
-          <button
-            className="adj-btn up"
-            onClick={() => onAdjust(1)}
-            disabled={adjustment >= 3}
-            title="Need more — increase estimate"
-          >↑</button>
-          <button
-            className="adj-btn down"
-            onClick={() => onAdjust(-1)}
-            disabled={adjustment <= -3}
-            title="Too much — decrease estimate"
-          >↓</button>
+          <div className="row-info">
+            <div className="row-batch">
+              {batchStr || '—'}
+              {total !== adjQty && <span className="batch-approx"> (≈ {total})</span>}
+            </div>
+
+            <div className="row-timing">
+              <span>Sells out {fmt(product.sell_out_hour, product.sell_out_minute)}</span>
+              <span className="timing-sep">·</span>
+              <span>Start <span className="timing-strong">{fmt(start.h, start.m)}</span></span>
+              <span className="timing-sep">·</span>
+              {editing ? (
+                <span className="batch-edit-inline">
+                  <input
+                    type="number" min="15" max="480"
+                    value={draftMins}
+                    onChange={e => setDraftMins(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && saveEdit()}
+                    autoFocus
+                  />
+                  <span className="batch-unit">min</span>
+                  <button className="save-btn" onClick={saveEdit}>Save</button>
+                </span>
+              ) : (
+                <button
+                  className="timing-edit"
+                  onClick={() => { setDraftMins(batchMins); setEditing(true) }}
+                >
+                  {fmtBatch(batchMins)} · edit
+                </button>
+              )}
+            </div>
+
+            {adjustment !== 0 && (
+              <div className={`row-signal ${adjustment > 0 ? 'up' : 'down'}`}>
+                {adjustment > 0 ? `+${adjustment * 10}%` : `${adjustment * 10}%`} demand signal
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {adjustment !== 0 && (
-        <div className={`adj-signal ${adjustment > 0 ? 'up' : 'down'}`}>
-          {adjustment > 0
-            ? `+${adjustment * 10}% demand signal applied`
-            : `${adjustment * 10}% demand signal applied`}
-        </div>
-      )}
-
-      <div className="start-row">
-        <span>Start baking <strong>{fmt(start.h, start.m)}</strong></span>
-        {editing ? (
-          <span className="batch-edit">
-            <input
-              type="number" min="15" max="480"
-              value={draftMins}
-              onChange={e => setDraftMins(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && saveEdit()}
-              autoFocus
-            />
-            <span className="batch-unit">min</span>
-            <button className="save-btn" onClick={saveEdit}>Save</button>
-          </span>
-        ) : (
-          <button className="edit-btn" onClick={() => { setDraftMins(batchMins); setEditing(true) }}>
-            {fmtBatch(batchMins)} · edit
-          </button>
-        )}
+      <div className="row-adj">
+        <button
+          className="adj-btn up"
+          onClick={() => onAdjust(1)}
+          disabled={adjustment >= 3}
+          title="Increase estimate"
+        >↑</button>
+        <button
+          className="adj-btn down"
+          onClick={() => onAdjust(-1)}
+          disabled={adjustment <= -3}
+          title="Decrease estimate"
+        >↓</button>
       </div>
     </div>
   )
@@ -150,7 +160,6 @@ export default function App() {
     if (sortBy === 'price') return b.unit_price_eur - a.unit_price_eur
     if (sortBy === 'sellout')
       return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
-    // urgency = earliest start-baking time
     const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
     const bS = startTime(b.sell_out_hour, b.sell_out_minute, batchDurations[b.name] || 120)
     return (aS.h * 60 + aS.m) - (bS.h * 60 + bS.m)
@@ -164,7 +173,6 @@ export default function App() {
           <p className="day-label">Production Plan — {DAYS[todayDow]}</p>
         </div>
         <div className="sort-bar">
-          <span className="sort-label">Sort</span>
           {[
             { key: 'urgency', label: 'Urgency' },
             { key: 'sellout', label: 'Sell-out' },
@@ -180,9 +188,9 @@ export default function App() {
       </div>
 
       {forecast ? (
-        <div className="card-grid">
+        <div className="product-list">
           {sorted.map((p, i) => (
-            <ProductCard
+            <ProductRow
               key={p.name}
               rank={i + 1}
               product={p}
@@ -197,7 +205,7 @@ export default function App() {
         <p className="loading">Loading forecast…</p>
       )}
 
-      <h2>Recent Sales</h2>
+      <div className="section-label">Recent Sales</div>
       <table>
         <thead>
           <tr>
