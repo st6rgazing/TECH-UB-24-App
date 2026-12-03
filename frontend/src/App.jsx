@@ -37,12 +37,21 @@ function fmtBatch(mins) {
   return m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange }) {
+function Toggle({ checked, onChange }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <span className="toggle-slider" />
+    </label>
+  )
+}
+
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts }) {
   const [editing, setEditing] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
 
   const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
-  const { full, half, total } = batchRec(adjQty)
+  const { full, half } = batchRec(adjQty)
   const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
 
   function saveEdit() {
@@ -74,10 +83,9 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
           </div>
 
           <div className="row-info">
-            <div className="row-batch">
-              {batchStr || '—'}
-              {total !== adjQty && <span className="batch-approx"> (≈ {total})</span>}
-            </div>
+            {showBatchCounts && batchStr && (
+              <div className="row-batch">{batchStr}</div>
+            )}
 
             <div className="row-timing">
               <span>Sells out {fmt(product.sell_out_hour, product.sell_out_minute)}</span>
@@ -101,7 +109,7 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
                   className="timing-edit"
                   onClick={() => { setDraftMins(batchMins); setEditing(true) }}
                 >
-                  {fmtBatch(batchMins)} · edit
+                  Batch {fmtBatch(batchMins)} · edit
                 </button>
               )}
             </div>
@@ -134,11 +142,13 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
 }
 
 export default function App() {
+  const [page, setPage] = useState('plan')
   const [forecast, setForecast] = useState(null)
   const [sortBy, setSortBy] = useState('urgency')
   const [adjustments, setAdjustments] = useState({})
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [sampleRows, setSampleRows] = useState(null)
+  const [showBatchCounts, setShowBatchCounts] = useState(false)
 
   const todayDow = (new Date().getDay() + 6) % 7
 
@@ -170,72 +180,134 @@ export default function App() {
       <div className="plan-header">
         <div className="header-title">
           <h1>MISE</h1>
-          <p className="day-label">Production Plan — {DAYS[todayDow]}</p>
+          {page === 'plan' && (
+            <p className="day-label">Production Plan — {DAYS[todayDow]}</p>
+          )}
         </div>
-        <div className="sort-bar">
-          {[
-            { key: 'urgency', label: 'Urgency' },
-            { key: 'sellout', label: 'Sell-out' },
-            { key: 'price',   label: 'Price' },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              className={`sort-btn${sortBy === key ? ' active' : ''}`}
-              onClick={() => setSortBy(key)}
-            >{label}</button>
-          ))}
-        </div>
+        {page === 'plan' && (
+          <div className="sort-bar">
+            {[
+              { key: 'urgency', label: 'Urgency' },
+              { key: 'sellout', label: 'Sell-out' },
+              { key: 'price',   label: 'Price' },
+            ].map(({ key, label }) => (
+              <button
+                key={key}
+                className={`sort-btn${sortBy === key ? ' active' : ''}`}
+                onClick={() => setSortBy(key)}
+              >{label}</button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {forecast ? (
-        <div className="product-list">
-          {sorted.map((p, i) => (
-            <ProductRow
-              key={p.name}
-              rank={i + 1}
-              product={p}
-              adjustment={adjustments[p.name] || 0}
-              onAdjust={delta => handleAdjust(p.name, delta)}
-              batchMins={batchDurations[p.name] || 120}
-              onBatchChange={mins => setBatchDurations(d => ({ ...d, [p.name]: mins }))}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="loading">Loading forecast…</p>
+      <div className="tab-bar">
+        {[
+          { key: 'plan',     label: 'Plan' },
+          { key: 'sales',    label: 'Sales' },
+          { key: 'settings', label: 'Settings' },
+        ].map(({ key, label }) => (
+          <button
+            key={key}
+            className={`tab-btn${page === key ? ' active' : ''}`}
+            onClick={() => setPage(key)}
+          >{label}</button>
+        ))}
+      </div>
+
+      {/* ── Plan ────────────────────────────────────────────────────────── */}
+      {page === 'plan' && (
+        forecast ? (
+          <div className="product-list">
+            {sorted.map((p, i) => (
+              <ProductRow
+                key={p.name}
+                rank={i + 1}
+                product={p}
+                adjustment={adjustments[p.name] || 0}
+                onAdjust={delta => handleAdjust(p.name, delta)}
+                batchMins={batchDurations[p.name] || 120}
+                onBatchChange={mins => setBatchDurations(d => ({ ...d, [p.name]: mins }))}
+                showBatchCounts={showBatchCounts}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="loading">Loading forecast…</p>
+        )
       )}
 
-      <div className="section-label">Recent Sales</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th><th>Time</th><th>Article</th>
-            <th>Qty</th><th>Unit price</th><th>Line total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sampleRows === null ? (
-            <tr><td colSpan={6}>Loading…</td></tr>
-          ) : sampleRows.map((row, i) => (
-            <tr key={i}>
-              <td>{row.date}</td>
-              <td>{row.time}</td>
-              <td>{row.article}</td>
-              <td>{row.quantity}</td>
-              <td>{row.unit_price}</td>
-              <td>€{Number(row.line_total_eur).toFixed(2)}</td>
+      {/* ── Sales ───────────────────────────────────────────────────────── */}
+      {page === 'sales' && (
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Time</th><th>Article</th>
+              <th>Qty</th><th>Unit price</th><th>Line total</th>
             </tr>
-          ))}
-          {sampleRows !== null && (
-            <tr className="totals-row">
-              <td>Total</td><td /><td />
-              <td>{sampleRows.reduce((s, r) => s + r.quantity, 0)}</td>
-              <td />
-              <td>€{sampleRows.reduce((s, r) => s + Number(r.line_total_eur), 0).toFixed(2)}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sampleRows === null ? (
+              <tr><td colSpan={6}>Loading…</td></tr>
+            ) : sampleRows.map((row, i) => (
+              <tr key={i}>
+                <td>{row.date}</td>
+                <td>{row.time}</td>
+                <td>{row.article}</td>
+                <td>{row.quantity}</td>
+                <td>{row.unit_price}</td>
+                <td>€{Number(row.line_total_eur).toFixed(2)}</td>
+              </tr>
+            ))}
+            {sampleRows !== null && (
+              <tr className="totals-row">
+                <td>Total</td><td /><td />
+                <td>{sampleRows.reduce((s, r) => s + r.quantity, 0)}</td>
+                <td />
+                <td>€{sampleRows.reduce((s, r) => s + Number(r.line_total_eur), 0).toFixed(2)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+
+      {/* ── Settings ────────────────────────────────────────────────────── */}
+      {page === 'settings' && (
+        <div className="settings-page">
+          <div className="settings-group">
+            <div className="settings-group-label">Batch duration</div>
+            {Object.keys(DEFAULT_BATCH_MINS).map(name => (
+              <div key={name} className="settings-row">
+                <span className="settings-row-name">{titleCase(name)}</span>
+                <div className="settings-row-control">
+                  <input
+                    type="number"
+                    min="15"
+                    max="480"
+                    value={batchDurations[name] ?? DEFAULT_BATCH_MINS[name]}
+                    onChange={e => {
+                      const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
+                      setBatchDurations(d => ({ ...d, [name]: v }))
+                    }}
+                  />
+                  <span className="settings-unit">min</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="settings-group">
+            <div className="settings-group-label">Display</div>
+            <div className="settings-row">
+              <div>
+                <span className="settings-row-name">Show batch counts</span>
+                <p className="settings-row-hint">Display "2× full · 1× half" on each product row</p>
+              </div>
+              <Toggle checked={showBatchCounts} onChange={setShowBatchCounts} />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
