@@ -144,13 +144,13 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, demult, showSellout }) {
+function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, showSellout }) {
   const [editingBatch, setEditingBatch] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
 
-  const adjQty = Math.round(product.predicted_qty * (demult ?? 1) * (1 + adjustment * 0.1))
+  const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
   const needToBake = Math.max(0, adjQty - onHand)
   const hasOnHand = onHand > 0
   const displayQty = hasOnHand ? needToBake : adjQty
@@ -295,7 +295,6 @@ export default function App() {
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
-  const [modelMult, setModelMult] = useState(1)
 
   const todayDow = (new Date().getDay() + 6) % 7
   const activeDow = demoOpen ? demoDow : todayDow
@@ -305,29 +304,35 @@ export default function App() {
     localStorage.setItem('mise-on-hand', JSON.stringify(onHand))
   }, [onHand])
 
-  // Fetch forecast (don't reset on-hand — it's persisted separately)
+  // New day: clear the ↑/↓ adjustments. Sliders and switches leave them alone.
   useEffect(() => {
-    fetch(`/api/daily-forecast?dow=${activeDow}`)
-      .then(r => r.json())
-      .then(data => {
-        setForecast(data)
-        setAdjustments(Object.fromEntries(data.products.map(p => [p.name, 0])))
-      })
+    setAdjustments({})
     fetch('/api/sample').then(r => r.json()).then(setSampleRows)
   }, [activeDow])
 
-  // Wire demo sliders to real model
+  // Forecast from the v2 model (on-hand is persisted separately, so it is not reset).
+  // Demo closed: the day at the model's default weather. Demo open: the controls are the inputs.
   useEffect(() => {
-    if (!demoOpen) { setModelMult(1); return }
-    fetch(`/api/demo-multiplier?dow=${demoDow}&temp_c=${demoTemp}&precip_mm=${demoPrecip}`)
+    const d = new Date()
+    d.setDate(d.getDate() + (activeDow - (d.getDay() + 6) % 7 + 7) % 7)  // next such weekday, counting today
+    const pad = n => String(n).padStart(2, '0')
+    const body = { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+    if (demoOpen) {
+      body.temp_c = demoTemp
+      body.precip_mm = demoPrecip
+      body.is_jour_ferie = demoHoliday ? 1 : 0
+      body.is_vacances = demoVacances ? 1 : 0
+    }
+    let stale = false
+    fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
       .then(r => r.json())
-      .then(d => {
-        let m = d.multiplier
-        if (demoHoliday)  m *= 0.75
-        if (demoVacances) m *= 1.15
-        setModelMult(m)
-      })
-  }, [demoOpen, demoDow, demoTemp, demoPrecip, demoHoliday, demoVacances])
+      .then(data => { if (!stale && data.products) setForecast(data) })
+    return () => { stale = true }
+  }, [activeDow, demoOpen, demoTemp, demoPrecip, demoHoliday, demoVacances])
 
   function handleAdjust(name, delta) {
     setAdjustments(a => ({ ...a, [name]: Math.max(-3, Math.min(3, (a[name] || 0) + delta)) }))
@@ -351,14 +356,15 @@ export default function App() {
     }])
   }
 
-  const mult = modelMult
+  // Demo inputs against the same day at the default weather, as a whole percent.
+  const demandPct = Math.round(((forecast?.vs_baseline ?? 1) - 1) * 100)
 
   const sorted = forecast ? [...forecast.products].sort((a, b) => {
     if (sortBy === 'sellout')
       return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
     if (sortBy === 'qty') {
-      const aq = Math.round(a.predicted_qty * mult * (1 + (adjustments[a.name] || 0) * 0.1))
-      const bq = Math.round(b.predicted_qty * mult * (1 + (adjustments[b.name] || 0) * 0.1))
+      const aq = Math.round(a.predicted_qty * (1 + (adjustments[a.name] || 0) * 0.1))
+      const bq = Math.round(b.predicted_qty * (1 + (adjustments[b.name] || 0) * 0.1))
       return bq - aq
     }
     const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
@@ -469,9 +475,9 @@ export default function App() {
               <Toggle checked={demoVacances} onChange={setDemoVacances} />
             </label>
           </div>
-          {mult !== 1 && (
+          {demandPct !== 0 && (
             <div className="demo-effect">
-              Demand {mult > 1 ? `+${Math.round((mult - 1) * 100)}%` : `${Math.round((mult - 1) * 100)}%`} vs baseline
+              Demand {demandPct > 0 ? `+${demandPct}%` : `${demandPct}%`} vs baseline
             </div>
           )}
         </div>
@@ -493,7 +499,6 @@ export default function App() {
                 batchSize={batchSizes[p.name] || 12}
                 onHand={onHand[p.name] || 0}
                 onHandChange={val => handleOnHand(p.name, val)}
-                demult={mult}
                 showSellout={sortBy === 'sellout'}
               />
             ))}
