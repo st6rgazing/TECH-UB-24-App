@@ -527,7 +527,7 @@ export default function App() {
     for (const r of rows) {
       const el = rowEls.current.get(r.name)
       if (!el) continue
-      const now = { top: el.offsetTop, covered: r.plan.toBake === 0 }
+      const now = { top: el.offsetTop - el.parentElement.offsetTop, covered: r.plan.toBake === 0 }   // within the list, so panels opening above don't count
       const before = lastLayout.current.get(r.name)
       layout.set(r.name, now)
       if (!before || reduce) continue
@@ -630,7 +630,15 @@ export default function App() {
 
       {page === 'plan' && demoOpen && (
         <div className="demo-panel">
-          <div className="demo-panel-label">Model parameters — demo mode</div>
+          <div className="demo-panel-head">
+            <div className="demo-panel-label">Model parameters — demo mode</div>
+            <button
+              className="demo-reset-btn"
+              onClick={() => setOnHand({})}
+              disabled={!Object.values(onHand).some(v => v > 0)}
+              title="Set on hand back to 0 for every product"
+            >Reset quantities</button>
+          </div>
           <div className="demo-grid">
             <label className="demo-field">
               <span className="demo-field-label">Day</span>

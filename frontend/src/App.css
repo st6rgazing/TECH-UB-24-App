@@ -682,14 +682,36 @@ body {
   margin-bottom: 28px;
 }
 
+.demo-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .demo-panel-label {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--accent);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  margin-bottom: 16px;
 }
+
+.demo-reset-btn {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.demo-reset-btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+.demo-reset-btn:disabled { opacity: 0.45; cursor: default; }
 
 .demo-grid {
   display: grid;
