@@ -136,6 +136,117 @@ function PrintIcon() {
   )
 }
 
+function nextDateFor(dow) {
+  const d = new Date()
+  d.setDate(d.getDate() + (dow - (d.getDay() + 6) % 7 + 7) % 7)  // next such weekday, counting today
+  return d
+}
+
+function rowNumbers(product, adjustment, onHand, batchMins, batchSize) {
+  const forecastQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
+  const toBake = Math.max(0, forecastQty - onHand)
+  const { full, half } = batchRec(toBake, batchSize)
+  const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
+  return { forecastQty, toBake, full, half, start }
+}
+
+function PrintSheet({ rows, dow, date, demo }) {
+  const printedAt = new Date()
+  const totals = rows.reduce((t, r) => ({
+    forecast: t.forecast + r.forecastQty,
+    onHand: t.onHand + r.onHand,
+    toBake: t.toBake + r.toBake,
+  }), { forecast: 0, onHand: 0, toBake: 0 })
+
+  return (
+    <div className="print-sheet" aria-hidden="true">
+      <header className="ps-header">
+        <div>
+          <div className="ps-brand">MISE</div>
+          <div className="ps-title">Production Sheet</div>
+        </div>
+        <div className="ps-meta">
+          <div className="ps-day">{DAYS[dow]}</div>
+          <div>{date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+          <div className="ps-printed">
+            Printed {printedAt.toLocaleDateString()} {fmt(printedAt.getHours(), printedAt.getMinutes())}
+          </div>
+        </div>
+      </header>
+
+      {demo && (
+        <div className="ps-conditions">
+          Scenario: {demo.temp}°C · {demo.precip} mm rain
+          {demo.holiday && ' · public holiday'}
+          {demo.vacances && ' · school holidays'}
+        </div>
+      )}
+
+      <table className="ps-table">
+        <thead>
+          <tr>
+            <th className="ps-num">#</th>
+            <th>Product</th>
+            <th className="ps-c">Start</th>
+            <th className="ps-c">Sells out</th>
+            <th className="ps-r">Forecast</th>
+            <th className="ps-r">On hand</th>
+            <th className="ps-r ps-strong">To bake</th>
+            <th>Batches</th>
+            <th className="ps-c">Baked</th>
+            <th className="ps-c">Done</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.name}>
+              <td className="ps-num">{i + 1}</td>
+              <td className="ps-name">
+                {titleCase(r.name)}
+                {r.adjustment !== 0 && (
+                  <span className="ps-adj">{r.adjustment > 0 ? '+' : ''}{r.adjustment * 10}%</span>
+                )}
+              </td>
+              <td className="ps-c ps-strong">{fmt(r.start.h, r.start.m)}</td>
+              <td className="ps-c">{fmt(r.sellH, r.sellM)}</td>
+              <td className="ps-r">{r.forecastQty}</td>
+              <td className="ps-r">{r.onHand || '—'}</td>
+              <td className="ps-r ps-strong ps-big">{r.toBake}</td>
+              <td className="ps-batches">
+                {[r.full > 0 && `${r.full}× full`, r.half > 0 && `${r.half}× half`].filter(Boolean).join(' + ') || '—'}
+                <div className="ps-sub">{r.batchSize}/batch · {fmtBatch(r.batchMins)}</div>
+              </td>
+              <td className="ps-c"><span className="ps-line" /></td>
+              <td className="ps-c"><span className="ps-box" /></td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td />
+            <td>Total</td>
+            <td /><td />
+            <td className="ps-r">{totals.forecast}</td>
+            <td className="ps-r">{totals.onHand || '—'}</td>
+            <td className="ps-r ps-strong ps-big">{totals.toBake}</td>
+            <td colSpan={3} />
+          </tr>
+        </tfoot>
+      </table>
+
+      <section className="ps-notes">
+        <div className="ps-notes-label">Notes</div>
+        <div className="ps-rule" /><div className="ps-rule" /><div className="ps-rule" />
+      </section>
+
+      <footer className="ps-footer">
+        <span>Baker: <span className="ps-sign" /></span>
+        <span>Checked: <span className="ps-sign" /></span>
+      </footer>
+    </div>
+  )
+}
+
 function PencilIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -313,8 +424,7 @@ export default function App() {
   // Forecast from the v2 model (on-hand is persisted separately, so it is not reset).
   // Demo closed: the day at the model's default weather. Demo open: the controls are the inputs.
   useEffect(() => {
-    const d = new Date()
-    d.setDate(d.getDate() + (activeDow - (d.getDay() + 6) % 7 + 7) % 7)  // next such weekday, counting today
+    const d = nextDateFor(activeDow)
     const pad = n => String(n).padStart(2, '0')
     const body = { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
     if (demoOpen) {
@@ -372,8 +482,30 @@ export default function App() {
     return (aS.h * 60 + aS.m) - (bS.h * 60 + bS.m)
   }) : []
 
+  const printRows = sorted.map(p => {
+    const batchMins = batchDurations[p.name] || 120
+    const batchSize = batchSizes[p.name] || 12
+    const adjustment = adjustments[p.name] || 0
+    const hand = onHand[p.name] || 0
+    return {
+      name: p.name, adjustment, onHand: hand, batchMins, batchSize,
+      sellH: p.sell_out_hour, sellM: p.sell_out_minute,
+      ...rowNumbers(p, adjustment, hand, batchMins, batchSize),
+    }
+  })
+
   return (
     <>
+      {forecast && (
+        <PrintSheet
+          rows={printRows}
+          dow={activeDow}
+          date={nextDateFor(activeDow)}
+          demo={demoOpen ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
+        />
+      )}
+
+      <div className="screen-ui">
       {showBatchModal && (
         <BatchModal
           batchDurations={batchDurations}
@@ -584,6 +716,7 @@ export default function App() {
           </div>
         </div>
       )}
+      </div>
     </>
   )
 }

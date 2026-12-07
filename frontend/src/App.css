@@ -980,57 +980,138 @@ tbody tr:hover td { background: var(--surface); }
 }
 .print-btn:hover { color: var(--accent); }
 
-/* ── Print layout ───────────────────────────────────────────────────────── */
+/* ── Print sheet (paper only) ───────────────────────────────────────────── */
+
+.print-sheet { display: none; }
 
 @media print {
-  @page { margin: 20mm 16mm; }
+  @page { size: A4 portrait; margin: 14mm 12mm; }
 
-  /* hide everything interactive */
-  .sort-bar, .tab-bar, .row-adj, .on-hand-icon,
-  .timing-edit, .save-btn, .batch-edit-inline,
-  .demo-panel, .print-btn { display: none !important; }
+  html, body { background: white !important; }
+  #root { max-width: none; padding: 0; margin: 0; }
 
-  body { background: white; color: black; font-size: 11pt; }
+  .screen-ui, .modal-overlay { display: none !important; }
 
-  #root { max-width: 100%; padding: 0; }
-
-  .app-nav {
-    margin-bottom: 8mm;
-    border-bottom: 0.5pt solid #ccc;
-    padding-bottom: 4mm;
-  }
-  .app-nav h1 { font-size: 22pt; color: black; }
-
-  .plan-subheader { margin-bottom: 6mm; }
-  .day-label-btn { color: #555; font-size: 10pt; pointer-events: none; }
-  .demo-caret { display: none; }
-
-  .product-list { border-top: 0.5pt solid #ccc; }
-
-  .row {
-    padding: 6mm 0;
-    border-bottom: 0.5pt solid #eee;
-    page-break-inside: avoid;
-  }
-
-  .row-qty { font-size: 24pt; }
-
-  .timing-strong {
-    background: none;
-    padding: 0;
-    font-weight: 700;
-  }
-
-  .on-hand-btn { pointer-events: none; }
-  .on-hand-icon { display: none; }
-
-  /* print a small checkbox column for "done" */
-  .row-content::after {
-    content: '☐';
+  .print-sheet {
     display: block;
-    font-size: 18pt;
-    color: #bbb;
-    margin-top: 4mm;
+    color: #000;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-size: 10pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .ps-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2pt solid #000;
+    padding-bottom: 3mm;
+    margin-bottom: 4mm;
+  }
+  .ps-brand {
+    font-family: 'EB Garamond', Garamond, Georgia, serif;
+    font-size: 26pt;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+  .ps-title {
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #444;
+    margin-top: 1.5mm;
+  }
+  .ps-meta { text-align: right; line-height: 1.35; }
+  .ps-day { font-size: 15pt; font-weight: 700; }
+  .ps-printed { font-size: 7.5pt; color: #777; margin-top: 1mm; }
+
+  .ps-conditions {
+    font-size: 8.5pt;
+    border: 0.75pt solid #999;
+    padding: 1.5mm 3mm;
+    margin-bottom: 4mm;
+    display: inline-block;
+  }
+
+  .ps-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+    margin: 0;
+  }
+  .ps-table th {
+    font-size: 7.5pt;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #333;
+    text-align: left;
+    padding: 2mm 2mm;
+    border-bottom: 1pt solid #000;
+    background: none;
+  }
+  .ps-table td {
+    padding: 3mm 2mm;
+    border-bottom: 0.5pt solid #bbb;
+    vertical-align: middle;
+    background: none;
+    color: #000;
+  }
+  .ps-table tbody tr { page-break-inside: avoid; break-inside: avoid; }
+  .ps-table tbody tr:nth-child(even) td { background: #f4f4f4; }
+  .ps-table tfoot td {
+    border-top: 1pt solid #000;
+    border-bottom: none;
+    font-weight: 700;
+    padding-top: 2.5mm;
+  }
+
+  .ps-num  { width: 6mm; color: #777; text-align: right; }
+  .ps-c    { text-align: center !important; }
+  .ps-r    { text-align: right !important; }
+  .ps-strong { font-weight: 700; }
+  .ps-big  { font-size: 14pt; }
+  .ps-name { font-weight: 600; }
+  .ps-adj  { font-size: 7.5pt; font-weight: 500; color: #555; margin-left: 2mm; }
+  .ps-batches { font-size: 9pt; }
+  .ps-sub  { font-size: 7pt; color: #777; margin-top: 0.5mm; }
+
+  .ps-line {
+    display: inline-block;
+    width: 12mm;
+    border-bottom: 0.75pt solid #000;
+    height: 4mm;
+  }
+  .ps-box {
+    display: inline-block;
+    width: 4.5mm;
+    height: 4.5mm;
+    border: 1pt solid #000;
+  }
+
+  .ps-notes { margin-top: 8mm; page-break-inside: avoid; }
+  .ps-notes-label {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #333;
+    font-weight: 600;
+  }
+  .ps-rule { border-bottom: 0.5pt solid #aaa; height: 8mm; }
+
+  .ps-footer {
+    display: flex;
+    gap: 16mm;
+    margin-top: 10mm;
+    font-size: 9pt;
+  }
+  .ps-sign {
+    display: inline-block;
+    width: 45mm;
+    border-bottom: 0.75pt solid #000;
+    margin-left: 2mm;
   }
 }
 
