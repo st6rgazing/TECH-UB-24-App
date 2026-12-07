@@ -533,7 +533,10 @@ export default function App() {
     return { name: p.name, product: p, adjustment, onHand: hand, batchMins, batchSize, plan }
   }) : []
 
+  // Products with nothing left to bake always go to the bottom, whatever the sort.
   const sorted = [...rows].sort((a, b) => {
+    const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
+    if (covered) return covered
     if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
     const key = sortBy === 'sellout' ? 'runOut' : 'start'
     return (a.plan[key] ?? Infinity) - (b.plan[key] ?? Infinity)
