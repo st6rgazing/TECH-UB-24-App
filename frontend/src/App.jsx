@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
 import { planProduct, dayKind, fmtMin } from './stock'
 
@@ -51,7 +51,7 @@ function Toggle({ checked, onChange }) {
   )
 }
 
-function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSizes, onClose }) {
+function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSizes, onClose, focusName }) {
   const [draftDurations, setDraftDurations] = useState({ ...batchDurations })
   const [draftSizes, setDraftSizes] = useState({ ...batchSizes })
 
@@ -82,11 +82,12 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
           <span className="modal-col-hd">Items/batch</span>
         </div>
         {Object.keys(DEFAULT_BATCH_MINS).map(name => (
-          <div key={name} className="modal-row">
+          <div key={name} className={`modal-row${name === focusName ? ' focused' : ''}`}>
             <span className="modal-row-name">{titleCase(name)}</span>
             <div className="modal-input-group">
               <input
                 type="number" min="15" max="480"
+                autoFocus={name === focusName}
                 value={draftDurations[name] ?? DEFAULT_BATCH_MINS[name]}
                 onChange={e => {
                   const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
@@ -254,12 +255,10 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, showSellout }) {
-  const [editingBatch, setEditingBatch] = useState(false)
-  const [draftMins, setDraftMins] = useState(batchMins)
+function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef }) {
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
-  const [flash, setFlash] = useState(false)
+  const [flash, setFlash] = useState(0)   // units just added, shown briefly
 
   const isCovered = plan.toBake === 0
   const lateBy = isToday && plan.start !== null ? nowMin - plan.start : -1
@@ -268,13 +267,6 @@ function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust
 
   const { full, half } = batchRec(plan.toBake, batchSize)
 
-  function saveBatch() {
-    const v = Math.max(15, Math.min(480, Number(draftMins)))
-    onBatchChange(v)
-    setDraftMins(v)
-    setEditingBatch(false)
-  }
-
   function saveOnHand() {
     const v = Math.max(0, Number(draftOnHand) || 0)
     onHandChange(v)
@@ -282,10 +274,14 @@ function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust
     setEditingOnHand(false)
   }
 
+  // Less than a batch still needed: the button offers just that many.
+  const madeQty = plan.toBake > 0 && plan.toBake < batchSize ? plan.toBake : batchSize
+  const isPartial = madeQty !== batchSize
+
   function madeBatch() {
-    onMadeBatch()
-    setFlash(true)
-    setTimeout(() => setFlash(false), 900)
+    onMadeBatch(madeQty)
+    setFlash(madeQty)
+    setTimeout(() => setFlash(0), 900)
   }
 
   const batchStr = [
@@ -296,15 +292,15 @@ function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust
   const later = plan.batches.slice(1)
 
   return (
-    <div className="row">
+    <div className="row" ref={rowRef}>
       <div className="row-rank">{rank}</div>
 
       <div className="row-content">
         <div className="row-header">
           <span className="row-name">{titleCase(product.name)}</span>
           <button className={`made-batch-btn${flash ? ' flash' : ''}`} onClick={madeBatch}
-            title={`Add ${batchSize} to on hand`}>
-            {flash ? `+${batchSize} added` : `Made batch +${batchSize}`}
+            title={`Add ${madeQty} to on hand`}>
+            {flash ? `+${flash} added` : isPartial ? `Made ${madeQty}` : `Made batch +${batchSize}`}
           </button>
         </div>
 
@@ -362,26 +358,13 @@ function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust
                 <span>Start <span className="timing-strong">{fmtMin(plan.start)}</span></span>
               )}
               <span className="timing-sep">·</span>
-              {editingBatch ? (
-                <span className="batch-edit-inline">
-                  <input
-                    type="number" min="15" max="480"
-                    value={draftMins}
-                    onChange={e => setDraftMins(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && saveBatch()}
-                    autoFocus
-                  />
-                  <span className="batch-unit">min</span>
-                  <button className="save-btn" onClick={saveBatch}>Save</button>
-                </span>
-              ) : (
-                <button
-                  className="timing-edit"
-                  onClick={() => { setDraftMins(batchMins); setEditingBatch(true) }}
-                >
-                  Batch {fmtBatch(batchMins)} · <PencilIcon />
-                </button>
-              )}
+              <button
+                className="timing-edit"
+                onClick={onEditBatch}
+                title="Edit batch duration and size"
+              >
+                Batch {fmtBatch(batchMins)} · <PencilIcon />
+              </button>
             </div>
 
             {later.length > 0 && (
@@ -417,6 +400,7 @@ export default function App() {
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
   const [showBatchModal, setShowBatchModal] = useState(false)
+  const [batchModalFocus, setBatchModalFocus] = useState(null)
   const [onHand, setOnHand] = useState(() => {
     try { return JSON.parse(localStorage.getItem('mise-on-hand') || '{}') } catch { return {} }
   })
@@ -489,8 +473,8 @@ export default function App() {
     setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
   }
 
-  function handleMadeBatch(name) {
-    setOnHand(h => ({ ...h, [name]: (h[name] || 0) + (batchSizes[name] || 12) }))
+  function handleMadeBatch(name, qty) {
+    setOnHand(h => ({ ...h, [name]: (h[name] || 0) + qty }))
   }
 
   function handleSale(name, price) {
@@ -533,6 +517,38 @@ export default function App() {
     return { name: p.name, product: p, adjustment, onHand: hand, batchMins, batchSize, plan }
   }) : []
 
+  // Reorder animation: after each render, slide every row from where it was
+  // to where it is now; a row that just stopped needing a bake glows green.
+  const rowEls = useRef(new Map())
+  const lastLayout = useRef(new Map())   // name -> { top, covered }
+  useLayoutEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const layout = new Map()
+    for (const r of rows) {
+      const el = rowEls.current.get(r.name)
+      if (!el) continue
+      const now = { top: el.offsetTop, covered: r.plan.toBake === 0 }
+      const before = lastLayout.current.get(r.name)
+      layout.set(r.name, now)
+      if (!before || reduce) continue
+      const dy = before.top - now.top
+      if (dy !== 0) {
+        const z = dy < 0 ? 2 : 1   // the row going down passes over the others
+        el.animate(
+          [{ transform: `translateY(${dy}px)`, zIndex: z }, { transform: 'translateY(0)', zIndex: z }],
+          { duration: 550, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        )
+      }
+      if (now.covered && !before.covered) {
+        el.animate(
+          [{ backgroundColor: '#EBF4EF' }, { backgroundColor: '#F5F4F2' }],   // --green-soft to --bg
+          { duration: 1400, easing: 'ease-out' },
+        )
+      }
+    }
+    lastLayout.current = layout
+  })
+
   // Products with nothing left to bake always go to the bottom, whatever the sort.
   const sorted = [...rows].sort((a, b) => {
     const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
@@ -560,7 +576,8 @@ export default function App() {
           setBatchDurations={setBatchDurations}
           batchSizes={batchSizes}
           setBatchSizes={setBatchSizes}
-          onClose={() => setShowBatchModal(false)}
+          focusName={batchModalFocus}
+          onClose={() => { setShowBatchModal(false); setBatchModalFocus(null) }}
         />
       )}
 
@@ -677,12 +694,13 @@ export default function App() {
                 adjustment={r.adjustment}
                 onAdjust={delta => handleAdjust(r.name, delta)}
                 batchMins={r.batchMins}
-                onBatchChange={mins => setBatchDurations(d => ({ ...d, [r.name]: mins }))}
+                onEditBatch={() => { setBatchModalFocus(r.name); setShowBatchModal(true) }}
                 showBatchCounts={showBatchCounts}
                 batchSize={r.batchSize}
                 onHand={r.onHand}
                 onHandChange={val => handleOnHand(r.name, val)}
-                onMadeBatch={() => handleMadeBatch(r.name)}
+                onMadeBatch={qty => handleMadeBatch(r.name, qty)}
+                rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
                 showSellout={sortBy === 'sellout'}
               />
             ))}

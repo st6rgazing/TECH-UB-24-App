@@ -144,6 +144,8 @@ body {
 }
 
 .row {
+  position: relative;
+  background: var(--bg);
   display: flex;
   gap: 16px;
   padding: 28px 0;
@@ -552,6 +554,13 @@ body {
   padding: 11px 0;
   border-bottom: 1px solid var(--border);
 }
+.modal-row.focused {
+  background: var(--accent-soft);
+  margin: 0 -10px;
+  padding: 11px 10px;
+  border-radius: 4px;
+}
+.modal-row.focused .modal-row-name { font-weight: 600; color: var(--accent); }
 
 .modal-row-name {
   font-family: 'EB Garamond', Georgia, serif;
