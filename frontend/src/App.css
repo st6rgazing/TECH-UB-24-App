@@ -183,11 +183,26 @@ body {
   line-height: 1.2;
 }
 
-.row-price {
-  font-size: 0.8rem;
-  color: var(--text-3);
+.made-batch-btn {
   flex-shrink: 0;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 9px;
+  cursor: pointer;
   font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.made-batch-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.made-batch-btn:active { transform: translateY(1px); }
+.made-batch-btn.flash {
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--green-soft);
 }
 
 .row-body {
@@ -344,6 +359,16 @@ body {
   background: var(--accent-soft);
   padding: 1px 5px;
   border-radius: 3px;
+}
+
+.timing-late { color: var(--red); }
+.timing-late .timing-strong { color: var(--red); background: var(--red-soft); }
+
+.row-next {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .timing-sep {

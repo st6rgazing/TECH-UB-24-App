@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import re
@@ -12,6 +13,12 @@ app = Flask(__name__)
 DIST = os.path.join(os.path.dirname(__file__), "frontend", "dist")
 MODEL = model_v2.load()   # the fitted v2 model, read once at start-up
 
+# Intraday sales curves (tools/export_sales_curves.py). Not part of the model:
+# the page uses them to turn a day's forecast and the stock on hand into
+# run-out and start times.
+with open(os.path.join(os.path.dirname(__file__), "sales_curves.json")) as f:
+    SALES_CURVES = json.load(f)
+
 SAMPLE_ROWS = [
     {"date": "2021-01-02", "time": "08:51", "ticket_number": 1, "article": "BAGUETTE",          "quantity": 1, "unit_price": "€0.90"},
     {"date": "2021-01-02", "time": "09:12", "ticket_number": 2, "article": "PAIN AU CHOCOLAT",  "quantity": 2, "unit_price": "€1.20"},
@@ -21,14 +28,9 @@ for row in SAMPLE_ROWS:
     row["line_total_eur"] = round(row["quantity"] * float(row["unit_price"].lstrip("€")), 2)
 
 
-# (hour, minute) when 90 % of daily demand is typically met, per product.
-_SELLOUT = {
-    "TRADITIONAL BAGUETTE": (17,  4),
-    "CROISSANT":             (11, 44),
-    "PAIN AU CHOCOLAT":      (11, 57),
-    "BANETTE":               (13, 49),
-    "BAGUETTE":              (12, 58),
-}
+@app.route("/api/curves")
+def curves():
+    return jsonify(SALES_CURVES)
 
 
 @app.route("/api/sample")
@@ -97,8 +99,6 @@ def predict_route():
         return jsonify({"error": str(err)}), 400
 
     result = model_v2.predict(MODEL, day, temp_c, precip_mm, is_jour_ferie, is_vacances)
-    for product in result["products"]:
-        product["sell_out_hour"], product["sell_out_minute"] = _SELLOUT[product["name"]]
 
     # The same day at the default weather and with the date's own holiday flags.
     baseline = model_v2.predict(MODEL, day)["predicted_qty_total"]

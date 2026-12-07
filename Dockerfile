@@ -11,7 +11,7 @@ FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py model_v2.py model_v2_fitted.json ./
+COPY app.py model_v2.py model_v2_fitted.json sales_curves.json ./
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 EXPOSE 5000
 CMD gunicorn app:app --bind 0.0.0.0:${PORT:-5000}

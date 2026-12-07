@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import './App.css'
+import { planProduct, dayKind, fmtMin } from './stock'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -32,11 +33,6 @@ function batchRec(qty, batchSize = 12) {
   const halfSize = Math.floor(batchSize / 2)
   const half = qty % batchSize >= halfSize && halfSize > 0 ? 1 : 0
   return { full, half, total: full * batchSize + half * halfSize }
-}
-
-function startTime(sellH, sellM, batchMins) {
-  const total = Math.max(sellH * 60 + sellM - batchMins, 6 * 60)
-  return { h: Math.floor(total / 60), m: total % 60 }
 }
 
 function fmtBatch(mins) {
@@ -142,21 +138,17 @@ function nextDateFor(dow) {
   return d
 }
 
-function rowNumbers(product, adjustment, onHand, batchMins, batchSize) {
-  const forecastQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
-  const toBake = Math.max(0, forecastQty - onHand)
-  const { full, half } = batchRec(toBake, batchSize)
-  const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
-  return { forecastQty, toBake, full, half, start }
+function batchStarts(batches) {
+  return batches.map(b => fmtMin(b.start)).join(' · ')
 }
 
 function PrintSheet({ rows, dow, date, demo }) {
   const printedAt = new Date()
   const totals = rows.reduce((t, r) => ({
-    forecast: t.forecast + r.forecastQty,
+    remaining: t.remaining + r.plan.remaining,
     onHand: t.onHand + r.onHand,
-    toBake: t.toBake + r.toBake,
-  }), { forecast: 0, onHand: 0, toBake: 0 })
+    toBake: t.toBake + r.plan.toBake,
+  }), { remaining: 0, onHand: 0, toBake: 0 })
 
   return (
     <div className="print-sheet" aria-hidden="true">
@@ -188,8 +180,8 @@ function PrintSheet({ rows, dow, date, demo }) {
             <th className="ps-num">#</th>
             <th>Product</th>
             <th className="ps-c">Start</th>
-            <th className="ps-c">Sells out</th>
-            <th className="ps-r">Forecast</th>
+            <th className="ps-c">Runs out</th>
+            <th className="ps-r">Still to sell</th>
             <th className="ps-r">On hand</th>
             <th className="ps-r ps-strong">To bake</th>
             <th>Batches</th>
@@ -198,35 +190,42 @@ function PrintSheet({ rows, dow, date, demo }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.name}>
-              <td className="ps-num">{i + 1}</td>
-              <td className="ps-name">
-                {titleCase(r.name)}
-                {r.adjustment !== 0 && (
-                  <span className="ps-adj">{r.adjustment > 0 ? '+' : ''}{r.adjustment * 10}%</span>
-                )}
-              </td>
-              <td className="ps-c ps-strong">{fmt(r.start.h, r.start.m)}</td>
-              <td className="ps-c">{fmt(r.sellH, r.sellM)}</td>
-              <td className="ps-r">{r.forecastQty}</td>
-              <td className="ps-r">{r.onHand || '—'}</td>
-              <td className="ps-r ps-strong ps-big">{r.toBake}</td>
-              <td className="ps-batches">
-                {[r.full > 0 && `${r.full}× full`, r.half > 0 && `${r.half}× half`].filter(Boolean).join(' + ') || '—'}
-                <div className="ps-sub">{r.batchSize}/batch · {fmtBatch(r.batchMins)}</div>
-              </td>
-              <td className="ps-c"><span className="ps-line" /></td>
-              <td className="ps-c"><span className="ps-box" /></td>
-            </tr>
-          ))}
+          {rows.map((r, i) => {
+            const { plan } = r
+            const { full, half } = batchRec(plan.toBake, r.batchSize)
+            return (
+              <tr key={r.name}>
+                <td className="ps-num">{i + 1}</td>
+                <td className="ps-name">
+                  {titleCase(r.name)}
+                  {r.adjustment !== 0 && (
+                    <span className="ps-adj">{r.adjustment > 0 ? '+' : ''}{r.adjustment * 10}%</span>
+                  )}
+                </td>
+                <td className="ps-c ps-strong">{plan.start === null ? '—' : fmtMin(plan.start)}</td>
+                <td className="ps-c">{plan.runOut === null ? 'lasts' : fmtMin(plan.runOut)}</td>
+                <td className="ps-r">{plan.remaining}</td>
+                <td className="ps-r">{r.onHand || '—'}</td>
+                <td className="ps-r ps-strong ps-big">{plan.toBake}</td>
+                <td className="ps-batches">
+                  {[full > 0 && `${full}× full`, half > 0 && `${half}× half`].filter(Boolean).join(' + ')
+                    || (plan.toBake > 0 ? `${plan.toBake} of ${r.batchSize}` : '—')}
+                  <div className="ps-sub">
+                    {plan.batches.length > 1 ? `starts ${batchStarts(plan.batches)}` : `${r.batchSize}/batch · ${fmtBatch(r.batchMins)}`}
+                  </div>
+                </td>
+                <td className="ps-c"><span className="ps-line" /></td>
+                <td className="ps-c"><span className="ps-box" /></td>
+              </tr>
+            )
+          })}
         </tbody>
         <tfoot>
           <tr>
             <td />
             <td>Total</td>
             <td /><td />
-            <td className="ps-r">{totals.forecast}</td>
+            <td className="ps-r">{totals.remaining}</td>
             <td className="ps-r">{totals.onHand || '—'}</td>
             <td className="ps-r ps-strong ps-big">{totals.toBake}</td>
             <td colSpan={3} />
@@ -255,21 +254,19 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, showSellout }) {
+function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust, batchMins, onBatchChange, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, showSellout }) {
   const [editingBatch, setEditingBatch] = useState(false)
   const [draftMins, setDraftMins] = useState(batchMins)
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
+  const [flash, setFlash] = useState(false)
 
-  const adjQty = Math.round(product.predicted_qty * (1 + adjustment * 0.1))
-  const needToBake = Math.max(0, adjQty - onHand)
-  const hasOnHand = onHand > 0
-  const displayQty = hasOnHand ? needToBake : adjQty
-  const isUrgent = hasOnHand && onHand < adjQty * 0.15
-  const isCovered = hasOnHand && needToBake === 0
+  const isCovered = plan.toBake === 0
+  const lateBy = isToday && plan.start !== null ? nowMin - plan.start : -1
+  const isLate = !isCovered && lateBy >= 0
+  const isUrgent = isLate
 
-  const { full, half } = batchRec(displayQty, batchSize)
-  const start = startTime(product.sell_out_hour, product.sell_out_minute, batchMins)
+  const { full, half } = batchRec(plan.toBake, batchSize)
 
   function saveBatch() {
     const v = Math.max(15, Math.min(480, Number(draftMins)))
@@ -285,10 +282,18 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
     setEditingOnHand(false)
   }
 
+  function madeBatch() {
+    onMadeBatch()
+    setFlash(true)
+    setTimeout(() => setFlash(false), 900)
+  }
+
   const batchStr = [
     full > 0 && `${full}× full`,
     half > 0 && `${half}× half`,
   ].filter(Boolean).join(' · ')
+
+  const later = plan.batches.slice(1)
 
   return (
     <div className="row">
@@ -297,16 +302,19 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
       <div className="row-content">
         <div className="row-header">
           <span className="row-name">{titleCase(product.name)}</span>
-          <span className="row-price">€{product.unit_price_eur.toFixed(2)}</span>
+          <button className={`made-batch-btn${flash ? ' flash' : ''}`} onClick={madeBatch}
+            title={`Add ${batchSize} to on hand`}>
+            {flash ? `+${batchSize} added` : `Made batch +${batchSize}`}
+          </button>
         </div>
 
         <div className="row-body">
           <div className="row-qty-block">
             <span className={`row-qty${isCovered ? ' covered' : ''}`}>
-              {displayQty}
+              {plan.toBake}
             </span>
             <div className="row-qty-meta">
-              <span className="row-qty-unit">{hasOnHand ? 'to bake' : 'units'}</span>
+              <span className="row-qty-unit">to bake</span>
               <div className="on-hand-row">
                 {editingOnHand ? (
                   <span className="on-hand-edit">
@@ -339,11 +347,20 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
             <div className="row-timing">
               {showSellout && (
                 <>
-                  <span>Sells out {fmt(product.sell_out_hour, product.sell_out_minute)}</span>
+                  <span>{plan.runOut === null ? 'Lasts the day' : `Runs out ${fmtMin(plan.runOut)}`}</span>
                   <span className="timing-sep">·</span>
                 </>
               )}
-              <span>Start <span className="timing-strong">{fmt(start.h, start.m)}</span></span>
+              {isCovered ? (
+                <span>No bake needed</span>
+              ) : isLate ? (
+                <span className="timing-late">
+                  Start <span className="timing-strong">now</span>
+                  {lateBy > 0 && ` · ${fmtBatch(lateBy)} late`}
+                </span>
+              ) : (
+                <span>Start <span className="timing-strong">{fmtMin(plan.start)}</span></span>
+              )}
               <span className="timing-sep">·</span>
               {editingBatch ? (
                 <span className="batch-edit-inline">
@@ -366,6 +383,13 @@ function ProductRow({ rank, product, adjustment, onAdjust, batchMins, onBatchCha
                 </button>
               )}
             </div>
+
+            {later.length > 0 && (
+              <div className="row-next">
+                Then {later.slice(0, 4).map(b => fmtMin(b.start)).join(' · ')}
+                {later.length > 4 && ` +${later.length - 4} more`}
+              </div>
+            )}
 
             {adjustment !== 0 && (
               <div className={`row-signal ${adjustment > 0 ? 'up' : 'down'}`}>
@@ -398,6 +422,8 @@ export default function App() {
   })
   const [sampleRows, setSampleRows] = useState(null)
   const [localSales, setLocalSales] = useState([])
+  const [curves, setCurves] = useState(null)
+  const [now, setNow] = useState(() => new Date())
 
   // Demo mode
   const [demoOpen, setDemoOpen] = useState(false)
@@ -409,6 +435,17 @@ export default function App() {
 
   const todayDow = (new Date().getDay() + 6) % 7
   const activeDow = demoOpen ? demoDow : todayDow
+
+  // Intraday sales curves, for run-out and start times
+  useEffect(() => {
+    fetch('/api/curves').then(r => r.json()).then(setCurves)
+  }, [])
+
+  // Clock: times move on as the day goes
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000)
+    return () => clearInterval(id)
+  }, [])
 
   // Persist on-hand to localStorage
   useEffect(() => {
@@ -452,6 +489,10 @@ export default function App() {
     setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
   }
 
+  function handleMadeBatch(name) {
+    setOnHand(h => ({ ...h, [name]: (h[name] || 0) + (batchSizes[name] || 12) }))
+  }
+
   function handleSale(name, price) {
     const now = new Date()
     const pad = n => String(n).padStart(2, '0')
@@ -469,36 +510,40 @@ export default function App() {
   // Demo inputs against the same day at the default weather, as a whole percent.
   const demandPct = Math.round(((forecast?.vs_baseline ?? 1) - 1) * 100)
 
-  const sorted = forecast ? [...forecast.products].sort((a, b) => {
-    if (sortBy === 'sellout')
-      return (a.sell_out_hour * 60 + a.sell_out_minute) - (b.sell_out_hour * 60 + b.sell_out_minute)
-    if (sortBy === 'qty') {
-      const aq = Math.round(a.predicted_qty * (1 + (adjustments[a.name] || 0) * 0.1))
-      const bq = Math.round(b.predicted_qty * (1 + (adjustments[b.name] || 0) * 0.1))
-      return bq - aq
-    }
-    const aS = startTime(a.sell_out_hour, a.sell_out_minute, batchDurations[a.name] || 120)
-    const bS = startTime(b.sell_out_hour, b.sell_out_minute, batchDurations[b.name] || 120)
-    return (aS.h * 60 + aS.m) - (bS.h * 60 + bS.m)
-  }) : []
+  // Plan each product for the rest of the day: from now when it's today,
+  // from opening when the demo shows another day.
+  const isToday = activeDow === todayDow
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const kind = curves ? dayKind(curves, activeDow) : null
 
-  const printRows = sorted.map(p => {
+  const rows = forecast && curves ? forecast.products.map(p => {
     const batchMins = batchDurations[p.name] || 120
     const batchSize = batchSizes[p.name] || 12
     const adjustment = adjustments[p.name] || 0
     const hand = onHand[p.name] || 0
-    return {
-      name: p.name, adjustment, onHand: hand, batchMins, batchSize,
-      sellH: p.sell_out_hour, sellM: p.sell_out_minute,
-      ...rowNumbers(p, adjustment, hand, batchMins, batchSize),
-    }
+    const plan = planProduct({
+      curves,
+      shares: curves.products[p.name][kind],
+      dayQty: p.predicted_qty * (1 + adjustment * 0.1),
+      onHand: hand,
+      fromMin: isToday ? nowMin : 0,
+      batchMins,
+      batchSize,
+    })
+    return { name: p.name, product: p, adjustment, onHand: hand, batchMins, batchSize, plan }
+  }) : []
+
+  const sorted = [...rows].sort((a, b) => {
+    if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
+    const key = sortBy === 'sellout' ? 'runOut' : 'start'
+    return (a.plan[key] ?? Infinity) - (b.plan[key] ?? Infinity)
   })
 
   return (
     <>
-      {forecast && (
+      {rows.length > 0 && (
         <PrintSheet
-          rows={printRows}
+          rows={sorted}
           dow={activeDow}
           date={nextDateFor(activeDow)}
           demo={demoOpen ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
@@ -616,21 +661,25 @@ export default function App() {
       )}
 
       {page === 'plan' && (
-        forecast ? (
+        rows.length > 0 ? (
           <div className="product-list">
-            {sorted.map((p, i) => (
+            {sorted.map((r, i) => (
               <ProductRow
-                key={p.name}
+                key={r.name}
                 rank={i + 1}
-                product={p}
-                adjustment={adjustments[p.name] || 0}
-                onAdjust={delta => handleAdjust(p.name, delta)}
-                batchMins={batchDurations[p.name] || 120}
-                onBatchChange={mins => setBatchDurations(d => ({ ...d, [p.name]: mins }))}
+                product={r.product}
+                plan={r.plan}
+                nowMin={nowMin}
+                isToday={isToday}
+                adjustment={r.adjustment}
+                onAdjust={delta => handleAdjust(r.name, delta)}
+                batchMins={r.batchMins}
+                onBatchChange={mins => setBatchDurations(d => ({ ...d, [r.name]: mins }))}
                 showBatchCounts={showBatchCounts}
-                batchSize={batchSizes[p.name] || 12}
-                onHand={onHand[p.name] || 0}
-                onHandChange={val => handleOnHand(p.name, val)}
+                batchSize={r.batchSize}
+                onHand={r.onHand}
+                onHandChange={val => handleOnHand(r.name, val)}
+                onMadeBatch={() => handleMadeBatch(r.name)}
                 showSellout={sortBy === 'sellout'}
               />
             ))}
