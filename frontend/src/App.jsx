@@ -182,7 +182,7 @@ function PrintSheet({ rows, dow, date, demo }) {
             <th>Product</th>
             <th className="ps-c">Start</th>
             <th className="ps-c">Runs out</th>
-            <th className="ps-r">Still to sell</th>
+            <th className="ps-r">Forecast</th>
             <th className="ps-r">On hand</th>
             <th className="ps-r ps-strong">To bake</th>
             <th>Batches</th>
@@ -255,15 +255,13 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef }) {
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
   const [flash, setFlash] = useState(0)   // units just added, shown briefly
 
   const isCovered = plan.toBake === 0
-  const lateBy = isToday && plan.start !== null ? nowMin - plan.start : -1
-  const isLate = !isCovered && lateBy >= 0
-  const isUrgent = isLate
+  const isUrgent = onHand > 0 && onHand < plan.remaining * 0.15   // on hand covers under 15% of the day
 
   const { full, half } = batchRec(plan.toBake, batchSize)
 
@@ -349,11 +347,6 @@ function ProductRow({ rank, product, plan, nowMin, isToday, adjustment, onAdjust
               )}
               {isCovered ? (
                 <span>No bake needed</span>
-              ) : isLate ? (
-                <span className="timing-late">
-                  Start <span className="timing-strong">now</span>
-                  {lateBy > 0 && ` · ${fmtBatch(lateBy)} late`}
-                </span>
               ) : (
                 <span>Start <span className="timing-strong">{fmtMin(plan.start)}</span></span>
               )}
@@ -407,7 +400,6 @@ export default function App() {
   const [sampleRows, setSampleRows] = useState(null)
   const [localSales, setLocalSales] = useState([])
   const [curves, setCurves] = useState(null)
-  const [now, setNow] = useState(() => new Date())
 
   // Demo mode
   const [demoOpen, setDemoOpen] = useState(false)
@@ -423,12 +415,6 @@ export default function App() {
   // Intraday sales curves, for run-out and start times
   useEffect(() => {
     fetch('/api/curves').then(r => r.json()).then(setCurves)
-  }, [])
-
-  // Clock: times move on as the day goes
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30000)
-    return () => clearInterval(id)
   }, [])
 
   // Persist on-hand to localStorage
@@ -494,10 +480,7 @@ export default function App() {
   // Demo inputs against the same day at the default weather, as a whole percent.
   const demandPct = Math.round(((forecast?.vs_baseline ?? 1) - 1) * 100)
 
-  // Plan each product for the rest of the day: from now when it's today,
-  // from opening when the demo shows another day.
-  const isToday = activeDow === todayDow
-  const nowMin = now.getHours() * 60 + now.getMinutes()
+  // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
   const rows = forecast && curves ? forecast.products.map(p => {
@@ -510,7 +493,7 @@ export default function App() {
       shares: curves.products[p.name][kind],
       dayQty: p.predicted_qty * (1 + adjustment * 0.1),
       onHand: hand,
-      fromMin: isToday ? nowMin : 0,
+      fromMin: curves.open_min,
       batchMins,
       batchSize,
     })
@@ -697,8 +680,6 @@ export default function App() {
                 rank={i + 1}
                 product={r.product}
                 plan={r.plan}
-                nowMin={nowMin}
-                isToday={isToday}
                 adjustment={r.adjustment}
                 onAdjust={delta => handleAdjust(r.name, delta)}
                 batchMins={r.batchMins}

@@ -363,9 +363,6 @@ body {
   border-radius: 3px;
 }
 
-.timing-late { color: var(--red); }
-.timing-late .timing-strong { color: var(--red); background: var(--red-soft); }
-
 .row-next {
   margin-top: 4px;
   font-size: 0.76rem;
