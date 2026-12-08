@@ -79,6 +79,24 @@ def _day(body):
     return today + timedelta(days=(dow - today.weekday()) % 7)
 
 
+def _inputs(body):
+    """(day, temp_c, precip_mm, is_jour_ferie, is_vacances) from a request body. Raises ValueError."""
+    return (
+        _day(body),
+        _number(body, "temp_c", model_v2.DEFAULT_TEMP_C),
+        _number(body, "precip_mm", model_v2.DEFAULT_PRECIP_MM),
+        _flag(body, "is_jour_ferie"),
+        _flag(body, "is_vacances"),
+    )
+
+
+def _body():
+    body = request.get_json(force=True, silent=True) if request.data else {}
+    if not isinstance(body, dict):
+        raise ValueError("send a JSON object")
+    return body
+
+
 @app.route("/api/predict", methods=["POST"])
 def predict_route():
     """The v2 model: units to expect that day for each of the five products.
@@ -86,15 +104,9 @@ def predict_route():
     Every field is optional: date, day_of_week, temp_c, precip_mm,
     is_jour_ferie, is_vacances. v1's hour and month are accepted and ignored.
     """
-    body = request.get_json(force=True, silent=True) if request.data else {}
-    if not isinstance(body, dict):
-        return jsonify({"error": "send a JSON object"}), 400
     try:
-        day = _day(body)
-        temp_c = _number(body, "temp_c", model_v2.DEFAULT_TEMP_C)
-        precip_mm = _number(body, "precip_mm", model_v2.DEFAULT_PRECIP_MM)
-        is_jour_ferie = _flag(body, "is_jour_ferie")
-        is_vacances = _flag(body, "is_vacances")
+        body = _body()
+        day, temp_c, precip_mm, is_jour_ferie, is_vacances = _inputs(body)
     except ValueError as err:
         return jsonify({"error": str(err)}), 400
 
@@ -103,6 +115,30 @@ def predict_route():
     # The same day at the default weather and with the date's own holiday flags.
     baseline = model_v2.predict(MODEL, day)["predicted_qty_total"]
     result["vs_baseline"] = round(result["predicted_qty_total"] / baseline, 4) if baseline else 1.0
+    return jsonify(result)
+
+
+@app.route("/api/explain", methods=["POST"])
+def explain_route():
+    """What drove each product's prediction: the same body as /api/predict.
+
+    For each product, the prediction for an average day of the year and how
+    much each input added or took away. `given` says which inputs the request
+    set; the rest came from the date, the defaults or the fitted file.
+    """
+    try:
+        body = _body()
+        day, temp_c, precip_mm, is_jour_ferie, is_vacances = _inputs(body)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+
+    result = model_v2.explain(MODEL, day, temp_c, precip_mm, is_jour_ferie, is_vacances)
+    result["given"] = {k: body.get(k) is not None for k in ("temp_c", "precip_mm", "is_jour_ferie", "is_vacances")}
+    result["school_holidays_through"] = max(end for _, end in MODEL["school_holidays"])
+    for p in MODEL["products"]:
+        lag_7, rolling_4w = p["lags"][day.weekday()]
+        out = next(e for e in result["products"] if e["name"] == p["name"])
+        out["sales_inputs"] = {"lag_7": lag_7, "rolling_4w": round(rolling_4w, 1)}
     return jsonify(result)
 
 

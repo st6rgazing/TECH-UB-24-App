@@ -138,10 +138,23 @@ function isoDate(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function nextDateFor(dow) {
-  const d = new Date()
-  d.setDate(d.getDate() + (dow - (d.getDay() + 6) % 7 + 7) % 7)  // next such weekday, counting today
-  return d
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December']
+
+// The first date from today on that is in `month` (0 = January) and falls on
+// weekday `dow` (0 = Monday): this year if one is left, otherwise next year.
+function dateFor(month, dow) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  for (let year = today.getFullYear(); ; year++) {
+    const d = new Date(year, month, 1)
+    if (d < today) {
+      if (year !== today.getFullYear() || month !== today.getMonth()) continue
+      d.setDate(today.getDate())
+    }
+    while ((d.getDay() + 6) % 7 !== dow) d.setDate(d.getDate() + 1)
+    if (d.getMonth() === month) return d
+  }
 }
 
 function batchStarts(batches) {
@@ -260,7 +273,91 @@ function PencilIcon() {
   )
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef }) {
+function signed(n) {
+  const r = Math.round(n)
+  return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '0'
+}
+
+// One line per model input: what it was, where it came from, and how many
+// units it added to or took from an average day.
+function whyInputs(exp, e, date) {
+  const dow = (date.getDay() + 6) % 7
+  const given = exp.given
+  const { temp_c, precip_mm, is_jour_ferie, is_vacances } = exp.inputs
+  const describe = {
+    weekday: [DAYS[dow], 'from the date'],
+    season:  [MONTHS[date.getMonth()], 'from the date'],
+    holiday: [is_jour_ferie ? 'Public holiday' : 'Not a public holiday',
+              given.is_jour_ferie ? 'demo switch' : 'French public holiday calendar'],
+    school:  [is_vacances ? 'School holidays' : 'Not school holidays',
+              given.is_vacances ? 'demo switch' : `model's school-holiday list, which ends ${exp.school_holidays_through}`],
+    temp:    [`${temp_c} °C`, given.temp_c ? 'demo slider' : 'default, no live weather forecast'],
+    rain:    [`${precip_mm} mm rain`, given.precip_mm ? 'demo slider' : 'default, no live weather forecast'],
+    sales:   ['Recent sales',
+              `last ${DAYS[dow]} sold ${e.sales_inputs.lag_7}, 4-week average ${e.sales_inputs.rolling_4w}/day; sales data ends ${exp.sales_history_through}`],
+  }
+  return Object.entries(e.effects)
+    .map(([group, effect]) => ({ group, effect, label: describe[group]?.[0] ?? group, source: describe[group]?.[1] ?? '' }))
+    .sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect))
+}
+
+function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
+  const exp = explanation
+  const e = exp?.products.find(p => p.name === product.name)
+  return (
+    <div className="why-panel">
+      <div className="why-title">What drove this forecast</div>
+      {!e ? (
+        <div className="why-loading">Working it out…</div>
+      ) : (
+        <>
+          <div className="why-line why-base">
+            <span className="why-label">Average day
+              <span className="why-source">model's forecast averaged across {date.getFullYear()}, at 12 °C and dry</span>
+            </span>
+            <span className="why-num">{Math.round(e.average_day_qty)}</span>
+          </div>
+          {whyInputs(exp, e, date).map(r => (
+            <div key={r.group} className="why-line">
+              <span className="why-label">{r.label}<span className="why-source">{r.source}</span></span>
+              <span className={`why-num ${Math.round(r.effect) > 0 ? 'up' : Math.round(r.effect) < 0 ? 'down' : 'zero'}`}>
+                {signed(r.effect)}
+              </span>
+            </div>
+          ))}
+          <div className="why-line why-total">
+            <span className="why-label">Model forecast</span>
+            <span className="why-num">{product.predicted_qty}</span>
+          </div>
+          {adjustment !== 0 && (
+            <div className="why-line">
+              <span className="why-label">Your ↑/↓ adjustment<span className="why-source">{adjustment > 0 ? '+' : ''}{adjustment * 10}%</span></span>
+              <span className={`why-num ${adjustment > 0 ? 'up' : 'down'}`}>{signed(product.predicted_qty * adjustment * 0.1)}</span>
+            </div>
+          )}
+          {plan.sold > 0 && (
+            <div className="why-line">
+              <span className="why-label">Still to sell today<span className="why-source">{plan.sold} sold so far</span></span>
+              <span className="why-num">{plan.remaining}</span>
+            </div>
+          )}
+          {onHand > 0 && (
+            <div className="why-line">
+              <span className="why-label">On hand</span>
+              <span className="why-num down">−{onHand}</span>
+            </div>
+          )}
+          <div className="why-line why-total">
+            <span className="why-label">To bake</span>
+            <span className="why-num">{plan.toBake}</span>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date }) {
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
   const [flash, setFlash] = useState(0)   // units just added, shown briefly
@@ -300,12 +397,25 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 
       <div className="row-content">
         <div className="row-header">
-          <span className="row-name">{titleCase(product.name)}</span>
+          <span className="row-name">
+            {titleCase(product.name)}
+            <button
+              className={`why-btn${whyOpen ? ' open' : ''}`}
+              onClick={onWhy}
+              title="What drove this forecast"
+              aria-expanded={whyOpen}
+            >?</button>
+          </span>
           <button className={`made-batch-btn${flash ? ' flash' : ''}`} onClick={madeBatch}
             title={`Add ${madeQty} to on hand`}>
             {flash ? `+${flash} added` : isPartial ? `Made ${madeQty}` : `Made batch +${batchSize}`}
           </button>
         </div>
+
+        {whyOpen && (
+          <WhyPanel product={product} plan={plan} adjustment={adjustment} onHand={onHand}
+            explanation={explanation} date={date} />
+        )}
 
         <div className="row-body">
           <div className="row-qty-block">
@@ -422,8 +532,23 @@ export default function App() {
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
 
-  const todayDow = (new Date().getDay() + 6) % 7
-  const activeDow = demoOpen ? demoDow : todayDow
+  const [demoMonth, setDemoMonth] = useState(() => new Date().getMonth())
+  const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
+  const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
+
+  // The day being planned: today, or in demo mode the chosen weekday in the chosen month.
+  const activeDate = demoOpen ? dateFor(demoMonth, demoDow) : new Date()
+  const activeDateStr = isoDate(activeDate)
+  const activeDow = (activeDate.getDay() + 6) % 7
+
+  // The model's inputs, as sent to /api/predict and /api/explain.
+  const modelBody = JSON.stringify(demoOpen ? {
+    date: activeDateStr,
+    temp_c: demoTemp,
+    precip_mm: demoPrecip,
+    is_jour_ferie: demoHoliday ? 1 : 0,
+    is_vacances: demoVacances ? 1 : 0,
+  } : { date: activeDateStr })
 
   // Intraday sales curves, for run-out and start times
   useEffect(() => {
@@ -447,30 +572,35 @@ export default function App() {
   useEffect(() => {
     setAdjustments({})
     fetch('/api/sample').then(r => r.json()).then(setSampleRows)
-  }, [activeDow])
+  }, [activeDateStr])
 
   // Forecast from the v2 model (on-hand is persisted separately, so it is not reset).
   // Demo closed: the day at the model's default weather. Demo open: the controls are the inputs.
   useEffect(() => {
-    const d = nextDateFor(activeDow)
-    const pad = n => String(n).padStart(2, '0')
-    const body = { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
-    if (demoOpen) {
-      body.temp_c = demoTemp
-      body.precip_mm = demoPrecip
-      body.is_jour_ferie = demoHoliday ? 1 : 0
-      body.is_vacances = demoVacances ? 1 : 0
-    }
     let stale = false
     fetch('/api/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: modelBody,
     })
       .then(r => r.json())
       .then(data => { if (!stale && data.products) setForecast(data) })
     return () => { stale = true }
-  }, [activeDow, demoOpen, demoTemp, demoPrecip, demoHoliday, demoVacances])
+  }, [modelBody])
+
+  // What drove each prediction: fetched only while a product's "?" is open.
+  useEffect(() => {
+    if (!explainFor || explanation?.body === modelBody) return
+    let stale = false
+    fetch('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: modelBody,
+    })
+      .then(r => r.json())
+      .then(data => { if (!stale && data.products) setExplanation({ body: modelBody, data }) })
+    return () => { stale = true }
+  }, [explainFor, modelBody, explanation])
 
   function handleAdjust(name, delta) {
     setAdjustments(a => ({ ...a, [name]: Math.max(-3, Math.min(3, (a[name] || 0) + delta)) }))
@@ -506,12 +636,11 @@ export default function App() {
 
   // Sales recorded today count against today's plan only.
   const now = new Date()
-  const planningToday = activeDow === todayDow
+  const planningToday = activeDateStr === isoDate(now)
   const soldToday = {}
   if (planningToday) {
-    const today = isoDate(now)
     for (const s of localSales) {
-      if (s.date === today) soldToday[s.article] = (soldToday[s.article] || 0) + s.quantity
+      if (s.date === activeDateStr) soldToday[s.article] = (soldToday[s.article] || 0) + s.quantity
     }
   }
 
@@ -581,7 +710,7 @@ export default function App() {
         <PrintSheet
           rows={sorted}
           dow={activeDow}
-          date={nextDateFor(activeDow)}
+          date={activeDate}
           demo={demoOpen ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
         />
       )}
@@ -622,7 +751,12 @@ export default function App() {
             onClick={() => setDemoOpen(o => !o)}
             title="Click to explore model parameters"
           >
-            Production Plan — {DAYS[demoOpen ? demoDow : todayDow]}
+            Production Plan — {DAYS[activeDow]}
+            {demoOpen && !planningToday && (
+              <span className="day-label-date">
+                {activeDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+            )}
             <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
           </button>
           <div className="sort-bar">
@@ -664,6 +798,15 @@ export default function App() {
                 onChange={e => setDemoDow(Number(e.target.value))}
               >
                 {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
+              </select>
+            </label>
+            <label className="demo-field">
+              <span className="demo-field-label">Month</span>
+              <select
+                value={demoMonth}
+                onChange={e => setDemoMonth(Number(e.target.value))}
+              >
+                {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
               </select>
             </label>
             <label className="demo-field">
@@ -725,6 +868,10 @@ export default function App() {
                 onMadeBatch={qty => handleMadeBatch(r.name, qty)}
                 rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
                 showSellout={sortBy === 'sellout'}
+                whyOpen={explainFor === r.name}
+                onWhy={() => setExplainFor(f => (f === r.name ? null : r.name))}
+                explanation={explanation?.body === modelBody ? explanation.data : null}
+                date={activeDate}
               />
             ))}
           </div>

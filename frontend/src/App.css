@@ -185,6 +185,87 @@ body {
   line-height: 1.2;
 }
 
+/* ── "?" : what drove the forecast ──────────────────────────────────────── */
+
+.why-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 7px;
+  padding: 0;
+  vertical-align: 2px;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-3);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.why-btn:hover,
+.why-btn.open { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+.why-panel {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  max-width: 460px;
+}
+
+.why-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+
+.why-loading { color: var(--text-3); }
+
+.why-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.why-label { color: var(--text); min-width: 0; }
+
+.why-source {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+.why-num {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.why-num.up { color: var(--green); }
+.why-num.down { color: var(--red); }
+.why-num.zero { color: var(--text-3); }
+
+.why-base { border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 3px; }
+.why-total { border-top: 1px solid var(--border); margin-top: 3px; padding-top: 6px; font-weight: 600; }
+.why-total .why-num { color: var(--text); font-weight: 700; }
+
+.day-label-date {
+  color: var(--text-3);
+  margin-left: 2px;
+}
+
 .made-batch-btn {
   flex-shrink: 0;
   font-family: inherit;

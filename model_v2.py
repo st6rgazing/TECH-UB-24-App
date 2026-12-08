@@ -8,9 +8,10 @@ the trees, so the app needs no xgboost, pandas or scikit-learn.
 """
 
 import json
+import math
 import os
 import struct
-from datetime import date
+from datetime import date, timedelta
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_v2_fitted.json")
 
@@ -149,4 +150,91 @@ def predict(model: dict, day: date, temp_c: float = DEFAULT_TEMP_C, precip_mm: f
         "products": products,
         "predicted_qty_total": sum(p["predicted_qty"] for p in products),
         "predicted_revenue_eur": round(sum(p["predicted_revenue_eur"] for p in products), 2),
+    }
+
+
+# ── What drove a prediction ───────────────────────────────────────────────────
+#
+# Each prediction is split into what each input added to or took from an
+# average day: exact Shapley values over groups of inputs, with the average
+# day being the model's prediction averaged over days spread across the
+# forecast's year, at the default weather and with each day's own holiday
+# flags. Trees are additive, so each tree is split on its own, over only the
+# groups it reads (at most a few), which keeps this cheap.
+
+INPUT_GROUPS = {
+    "weekday": ("day_of_week", "is_weekend", "is_mon", "is_tue", "is_wed", "is_thu", "is_fri", "is_sat", "is_sun"),
+    "season":  ("month", "week_of_year", "is_first_half"),
+    "holiday": ("is_jour_ferie",),
+    "school":  ("is_vacances",),
+    "temp":    ("temp_c",),
+    "rain":    ("precip_mm",),
+    "sales":   ("lag_7", "rolling_4w", "wow_change"),
+}
+BACKGROUND_STEP_DAYS = 5   # 73 days across the year, every weekday about equally
+
+
+def _feature_groups(features: list[str]) -> list[str]:
+    by_name = {f: g for g, names in INPUT_GROUPS.items() for f in names}
+    return [by_name.get(f, f) for f in features]
+
+
+def _tree_shapley(tree: dict, x: list[float], background: list[list[float]], groups: list[str]) -> dict:
+    """Interventional Shapley values of one tree's output, per input group."""
+    used = sorted({groups[f] for f in tree["f"] if f != -1})
+    if not used:
+        return {}
+    n = len(used)
+    weight = [math.factorial(k) * math.factorial(n - k - 1) / math.factorial(n) for k in range(n)]
+    out = dict.fromkeys(used, 0.0)
+    for b in background:
+        value = {}
+        for mask in range(1 << n):
+            on = {used[i] for i in range(n) if mask >> i & 1}
+            row = [xv if groups[j] in on else bv for j, (xv, bv) in enumerate(zip(x, b))]
+            value[mask] = tree["t"][leaf_index(tree, row)]
+        for i, g in enumerate(used):
+            for mask in range(1 << n):
+                if not mask >> i & 1:
+                    out[g] += weight[bin(mask).count("1")] * (value[mask | 1 << i] - value[mask])
+    return {g: v / len(background) for g, v in out.items()}
+
+
+def explain(model: dict, day: date, temp_c: float = DEFAULT_TEMP_C, precip_mm: float = DEFAULT_PRECIP_MM,
+            is_jour_ferie: int | None = None, is_vacances: int | None = None) -> dict:
+    """Per product: the average-day prediction and what each input group added to it."""
+    from_date = holiday_flags(model, day)
+    is_jour_ferie = from_date[0] if is_jour_ferie is None else int(is_jour_ferie)
+    is_vacances = from_date[1] if is_vacances is None else int(is_vacances)
+    groups = _feature_groups(model["features"])
+    start = date(day.year, 1, 1)
+    background_days = [start + timedelta(days=n) for n in range(0, 365, BACKGROUND_STEP_DAYS)]
+
+    products = []
+    for p in model["products"]:
+        x = [f32(v) for v in build_features(model, p, day, temp_c, precip_mm, is_jour_ferie, is_vacances)]
+        background = [
+            [f32(v) for v in build_features(model, p, d, DEFAULT_TEMP_C, DEFAULT_PRECIP_MM, *holiday_flags(model, d))]
+            for d in background_days
+        ]
+        effects = dict.fromkeys(dict.fromkeys(groups), 0.0)
+        for tree in p["trees"]:
+            for g, v in _tree_shapley(tree, x, background, groups).items():
+                effects[g] += v
+        average_day = p["base_score"] + sum(
+            sum(t["t"][leaf_index(t, b)] for t in p["trees"]) for b in background
+        ) / len(background)
+        products.append({
+            "name": p["name"],
+            "average_day_qty": round(average_day, 2),
+            "effects": {g: round(v, 2) for g, v in effects.items()},
+            "predicted_qty_raw": round(predict_raw(p, x), 2),
+        })
+    return {
+        "date": day.isoformat(),
+        "average_day": f"model prediction averaged over {len(background_days)} days spread across {day.year}, "
+                       f"at {DEFAULT_TEMP_C:g} °C and {DEFAULT_PRECIP_MM:g} mm",
+        "inputs": {"temp_c": temp_c, "precip_mm": precip_mm, "is_jour_ferie": is_jour_ferie, "is_vacances": is_vacances},
+        "sales_history_through": model["sales_history_through"],
+        "products": products,
     }
