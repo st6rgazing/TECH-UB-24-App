@@ -293,6 +293,20 @@ body {
   font-weight: 700;
 }
 
+.sold-today {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+}
+
+.sold-today-val {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
 .on-hand-icon {
   opacity: 0.4;
   display: flex;

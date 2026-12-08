@@ -133,6 +133,11 @@ function PrintIcon() {
   )
 }
 
+function isoDate(d) {
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 function nextDateFor(dow) {
   const d = new Date()
   d.setDate(d.getDate() + (dow - (d.getDay() + 6) % 7 + 7) % 7)  // next such weekday, counting today
@@ -308,7 +313,6 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
               {plan.toBake}
             </span>
             <div className="row-qty-meta">
-              <span className="row-qty-unit">to bake</span>
               <div className="on-hand-row">
                 {editingOnHand ? (
                   <span className="on-hand-edit">
@@ -330,6 +334,12 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                   </button>
                 )}
               </div>
+              {plan.sold > 0 && (
+                <div className="sold-today">
+                  <span className="on-hand-label">sold today</span>
+                  <span className="sold-today-val">{plan.sold}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -398,8 +408,11 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('mise-on-hand') || '{}') } catch { return {} }
   })
   const [sampleRows, setSampleRows] = useState(null)
-  const [localSales, setLocalSales] = useState([])
+  const [localSales, setLocalSales] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('mise-sales') || '[]') } catch { return [] }
+  })
   const [curves, setCurves] = useState(null)
+  const [, setClockTick] = useState(0)   // re-plan each minute: sales are compared with the curve up to now
 
   // Demo mode
   const [demoOpen, setDemoOpen] = useState(false)
@@ -417,10 +430,18 @@ export default function App() {
     fetch('/api/curves').then(r => r.json()).then(setCurves)
   }, [])
 
-  // Persist on-hand to localStorage
+  // Persist on-hand and recorded sales to localStorage
   useEffect(() => {
     localStorage.setItem('mise-on-hand', JSON.stringify(onHand))
   }, [onHand])
+  useEffect(() => {
+    try { localStorage.setItem('mise-sales', JSON.stringify(localSales)) } catch { /* storage full or blocked */ }
+  }, [localSales])
+
+  useEffect(() => {
+    const id = setInterval(() => setClockTick(t => t + 1), 60_000)
+    return () => clearInterval(id)
+  }, [])
 
   // New day: clear the ↑/↓ adjustments. Sliders and switches leave them alone.
   useEffect(() => {
@@ -483,6 +504,17 @@ export default function App() {
   // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
+  // Sales recorded today count against today's plan only.
+  const now = new Date()
+  const planningToday = activeDow === todayDow
+  const soldToday = {}
+  if (planningToday) {
+    const today = isoDate(now)
+    for (const s of localSales) {
+      if (s.date === today) soldToday[s.article] = (soldToday[s.article] || 0) + s.quantity
+    }
+  }
+
   const rows = forecast && curves ? forecast.products.map(p => {
     const batchMins = batchDurations[p.name] || 120
     const batchSize = batchSizes[p.name] || 12
@@ -496,6 +528,8 @@ export default function App() {
       fromMin: curves.open_min,
       batchMins,
       batchSize,
+      sold: soldToday[p.name] || 0,
+      nowMin: planningToday ? now.getHours() * 60 + now.getMinutes() : null,
     })
     return { name: p.name, product: p, adjustment, onHand: hand, batchMins, batchSize, plan }
   }) : []

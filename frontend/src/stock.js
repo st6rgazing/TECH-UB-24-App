@@ -40,21 +40,38 @@ function runOutMin(rate, stock, fromMin, closeMin) {
  * fromMin    minute of the day to plan from (now, or opening for another day)
  * batchMins  time from starting a batch to it being on the shelf
  * batchSize  units per batch
+ * sold       units already sold today (0 when planning another day)
+ * nowMin     minute of the day now, when planning today; null otherwise
  */
-export function planProduct({ curves, shares, dayQty, onHand, fromMin, batchMins, batchSize }) {
+export function planProduct({ curves, shares, dayQty, onHand, fromMin, batchMins, batchSize, sold = 0, nowMin = null }) {
   const close = curves.close_min
   const from = Math.max(fromMin, curves.open_min)
-  const rate = demandRate(curves, shares, dayQty)
+  const forecastRate = demandRate(curves, shares, dayQty)
+  const demandFrom = start => {
+    let s = 0
+    for (let m = start; m < close; m++) s += forecastRate(m)
+    return s
+  }
 
-  let remaining = 0
-  for (let m = from; m < close; m++) remaining += rate(m)
+  // What is sold has used up that much of the day's demand. When sales run
+  // ahead of the curve, the rest of the day is still expected to sell what
+  // the curve says it will, so each extra sale raises the amount to bake.
+  const dayDemand = demandFrom(from)
+  const curveLeft = nowMin === null ? 0 : demandFrom(Math.max(from, nowMin))
+  const remaining = Math.max(0, dayDemand - sold, curveLeft)
 
   const toBake = Math.max(0, Math.round(remaining - onHand))
-  const runOut = runOutMin(rate, onHand, from, close)
+
+  // The shelf over the whole day: what was sold counts as stock that was
+  // there, and the day sells what has sold plus what is still to sell.
+  const scale = dayDemand > 0 ? (sold + remaining) / dayDemand : 1
+  const rate = demandRate(curves, shares, dayQty * scale)
+  const startStock = onHand + sold
+  const runOut = runOutMin(rate, startStock, from, close)
 
   // Each batch has to be on the shelf by the time the stock before it runs out.
   const batches = []
-  let stock = onHand
+  let stock = startStock
   let t = runOut
   while (t !== null && batches.length < 50) {
     batches.push({ start: t - batchMins, readyBy: t })
@@ -63,7 +80,8 @@ export function planProduct({ curves, shares, dayQty, onHand, fromMin, batchMins
   }
 
   return {
-    remaining: Math.round(remaining),
+    remaining: Math.round(remaining),         // units still to sell today
+    sold,
     toBake,
     runOut,                                   // minute, or null when covered
     start: batches.length ? batches[0].start : null,
