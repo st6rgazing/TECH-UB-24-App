@@ -138,24 +138,14 @@ function isoDate(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+// A YYYY-MM-DD string as a local date (new Date('YYYY-MM-DD') would be UTC).
+function parseIsoDate(s) {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December']
-
-// The first date from today on that is in `month` (0 = January) and falls on
-// weekday `dow` (0 = Monday): this year if one is left, otherwise next year.
-function dateFor(month, dow) {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  for (let year = today.getFullYear(); ; year++) {
-    const d = new Date(year, month, 1)
-    if (d < today) {
-      if (year !== today.getFullYear() || month !== today.getMonth()) continue
-      d.setDate(today.getDate())
-    }
-    while ((d.getDay() + 6) % 7 !== dow) d.setDate(d.getDate() + 1)
-    if (d.getMonth() === month) return d
-  }
-}
 
 function batchStarts(batches) {
   return batches.map(b => fmtMin(b.start)).join(' · ')
@@ -419,9 +409,12 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 
         <div className="row-body">
           <div className="row-qty-block">
-            <span className={`row-qty${isCovered ? ' covered' : ''}`}>
-              {plan.toBake}
-            </span>
+            <div className="row-qty-stack">
+              <span className={`row-qty${isCovered ? ' covered' : ''}`}>
+                {plan.toBake}
+              </span>
+              <span className="row-qty-label">To bake</span>
+            </div>
             <div className="row-qty-meta">
               <div className="on-hand-row">
                 {editingOnHand ? (
@@ -526,21 +519,19 @@ export default function App() {
 
   // Demo mode
   const [demoOpen, setDemoOpen] = useState(false)
-  const [demoDow, setDemoDow] = useState(() => (new Date().getDay() + 6) % 7)
+  const [demoDate, setDemoDate] = useState(() => isoDate(new Date()))   // YYYY-MM-DD
   const [demoTemp, setDemoTemp] = useState(12)
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
 
-  const [demoMonth, setDemoMonth] = useState(() => new Date().getMonth())
   const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
   const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
 
-  // The day being planned: today, or in demo mode the chosen weekday in the chosen month.
-  const activeDate = demoOpen ? dateFor(demoMonth, demoDow) : new Date()
+  // The day being planned: today, or in demo mode the date picked.
+  const activeDate = demoOpen ? parseIsoDate(demoDate) : new Date()
   const activeDateStr = isoDate(activeDate)
   const activeDow = (activeDate.getDay() + 6) % 7
-
   // The model's inputs, as sent to /api/predict and /api/explain.
   const modelBody = JSON.stringify(demoOpen ? {
     date: activeDateStr,
@@ -792,22 +783,13 @@ export default function App() {
           </div>
           <div className="demo-grid">
             <label className="demo-field">
-              <span className="demo-field-label">Day</span>
-              <select
-                value={demoDow}
-                onChange={e => setDemoDow(Number(e.target.value))}
-              >
-                {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
-              </select>
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Month</span>
-              <select
-                value={demoMonth}
-                onChange={e => setDemoMonth(Number(e.target.value))}
-              >
-                {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
-              </select>
+              <span className="demo-field-label">Date</span>
+              <input
+                type="date"
+                className="demo-date"
+                value={demoDate}
+                onChange={e => { if (e.target.value) setDemoDate(e.target.value) }}
+              />
             </label>
             <label className="demo-field">
               <span className="demo-field-label">Temperature</span>

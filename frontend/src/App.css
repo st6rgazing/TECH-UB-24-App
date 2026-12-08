@@ -312,6 +312,22 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.row-qty-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.row-qty-label {
+  margin-top: 2px;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
 .row-qty-meta {
   display: flex;
   flex-direction: column;
@@ -829,7 +845,8 @@ body {
   font-weight: 500;
 }
 
-.demo-field select {
+.demo-field select,
+.demo-field .demo-date {
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 0.84rem;
   padding: 5px 8px;
@@ -840,7 +857,8 @@ body {
   outline: none;
   width: 100%;
 }
-.demo-field select:focus {
+.demo-field select:focus,
+.demo-field .demo-date:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
