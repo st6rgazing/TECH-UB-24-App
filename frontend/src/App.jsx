@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
 import { planProduct, dayKind, fmtMin } from './stock'
+import { KitchenTab, KitchenPrintSheet, scheduleBatches, minuteOfDay } from './Kitchen'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -347,7 +348,7 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
   )
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onMadeBatch, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs }) {
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
   const [flash, setFlash] = useState(0)   // units just added, shown briefly
@@ -366,11 +367,15 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 
   // Less than a batch still needed: the button offers just that many.
   const madeQty = plan.toBake > 0 && plan.toBake < batchSize ? plan.toBake : batchSize
-  const isPartial = madeQty !== batchSize
 
-  function madeBatch() {
-    onMadeBatch(madeQty)
-    setFlash(madeQty)
+  // This product's batch in an oven now (the one out soonest, if more than one).
+  const myBake = bakes?.filter(b => b.name === product.name).sort((a, b) => a.ready - b.ready)[0]
+  const myOven = myBake && ovens.find(o => o.id === myBake.ovenId)
+  const bakeDone = myBake && myBake.ready <= nowMs
+
+  function finishBatch() {
+    onFinishBatch(myBake)
+    setFlash(myBake.qty)
     setTimeout(() => setFlash(0), 900)
   }
 
@@ -396,10 +401,36 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
               aria-expanded={whyOpen}
             >?</button>
           </span>
-          <button className={`made-batch-btn${flash ? ' flash' : ''}`} onClick={madeBatch}
-            title={`Add ${madeQty} to on hand`}>
-            {flash ? `+${flash} added` : isPartial ? `Made ${madeQty}` : `Made batch +${batchSize}`}
-          </button>
+          {flash ? (
+            <span className="made-batch-btn flash">+{flash} on hand</span>
+          ) : myBake ? (
+            <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
+              title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
+              Finish batch · {myOven?.name ?? 'oven'}
+            </button>
+          ) : bakes ? (
+            <div className="start-batch">
+              <button className={`made-batch-btn${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
+                title={`Choose the oven for ${madeQty}`}>
+                Start batch
+              </button>
+              {picking && (
+                <div className="oven-picker">
+                  {ovens.length ? ovens.map(o => {
+                    const busy = bakes.find(b => b.ovenId === o.id)
+                    return (
+                      <button key={o.id} className="oven-pick" disabled={!!busy}
+                        onClick={() => { onStartBatch(madeQty, o.id); setPicking(false) }}>
+                        {o.name}{busy && <span className="oven-pick-busy"> · till {fmtMin(minuteOfDay(busy.ready))}</span>}
+                      </button>
+                    )
+                  }) : (
+                    <button className="oven-pick" onClick={onGoKitchen}>Add an oven</button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {whyOpen && (
@@ -441,6 +472,12 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                 <div className="sold-today">
                   <span className="on-hand-label">sold today</span>
                   <span className="sold-today-val">{plan.sold}</span>
+                </div>
+              )}
+              {inOven > 0 && (
+                <div className="sold-today">
+                  <span className="on-hand-label">in oven</span>
+                  <span className="sold-today-val">{inOven}</span>
                 </div>
               )}
             </div>
@@ -514,6 +551,13 @@ export default function App() {
   const [localSales, setLocalSales] = useState(() => {
     try { return JSON.parse(localStorage.getItem('mise-sales') || '[]') } catch { return [] }
   })
+  const [ovens, setOvens] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('mise-ovens')) || [{ id: 1, name: 'Oven 1' }] } catch { return [{ id: 1, name: 'Oven 1' }] }
+  })
+  const [pickingFor, setPickingFor] = useState(null)   // product whose oven choices are showing
+  const [bakes, setBakes] = useState(() => {   // batches in an oven now: { id, ovenId, name, qty, start, ready } (ms)
+    try { return JSON.parse(localStorage.getItem('mise-bakes') || '[]') } catch { return [] }
+  })
   const [curves, setCurves] = useState(null)
   const [, setClockTick] = useState(0)   // re-plan each minute: sales are compared with the curve up to now
 
@@ -524,6 +568,8 @@ export default function App() {
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
+  const [demoMinute, setDemoMinute] = useState(null)       // demo time of day; null = the real time
+  const [demoBarOpen, setDemoBarOpen] = useState(false)
 
   const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
   const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
@@ -553,6 +599,12 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('mise-sales', JSON.stringify(localSales)) } catch { /* storage full or blocked */ }
   }, [localSales])
+  useEffect(() => {
+    try {
+      localStorage.setItem('mise-ovens', JSON.stringify(ovens))
+      localStorage.setItem('mise-bakes', JSON.stringify(bakes))
+    } catch { /* storage full or blocked */ }
+  }, [ovens, bakes])
 
   useEffect(() => {
     const id = setInterval(() => setClockTick(t => t + 1), 60_000)
@@ -601,8 +653,29 @@ export default function App() {
     setOnHand(h => ({ ...h, [name]: Math.max(0, val) }))
   }
 
-  function handleMadeBatch(name, qty) {
-    setOnHand(h => ({ ...h, [name]: (h[name] || 0) + qty }))
+  function handleStartBatch(name, qty, ovenId, batchMins) {
+    const start = now.getTime()   // the demo clock in demo mode
+    setBakes(b => [...b, { id: start, ovenId, name, qty, start, ready: start + batchMins * 60_000 }])
+  }
+
+  // Change what's in an oven. A different product bakes for its own batch time.
+  function handleEditBake(id, name, qty) {
+    setBakes(bs => bs.map(b => (b.id !== id ? b : {
+      ...b, name, qty,
+      ready: b.name === name ? b.ready : b.start + (batchDurations[name] || 120) * 60_000,
+    })))
+  }
+
+  function handleTakeOut(bake) {
+    setOnHand(h => ({ ...h, [bake.name]: (h[bake.name] || 0) + bake.qty }))
+    setBakes(b => b.filter(x => x.id !== bake.id))
+  }
+
+  function handleAddOven() {
+    setOvens(o => {
+      const id = Math.max(0, ...o.map(x => x.id)) + 1
+      return [...o, { id, name: `Oven ${id}` }]
+    })
   }
 
   function handleSale(name, price) {
@@ -625,15 +698,26 @@ export default function App() {
   // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
-  // Sales recorded today count against today's plan only.
-  const now = new Date()
+  // The clock: the real time, or the demo time picked in the top bar (on the demo date, if one is picked).
+  const realNow = new Date()
+  const demoClock = demoOpen || demoMinute !== null
+  const now = demoClock ? new Date(activeDate) : realNow
+  if (demoClock) {
+    const m = demoMinute ?? realNow.getHours() * 60 + realNow.getMinutes()
+    now.setHours(Math.floor(m / 60), m % 60, 0, 0)
+  }
   const planningToday = activeDateStr === isoDate(now)
+  // Sales recorded today count against today's plan only.
   const soldToday = {}
   if (planningToday) {
     for (const s of localSales) {
       if (s.date === activeDateStr) soldToday[s.article] = (soldToday[s.article] || 0) + s.quantity
     }
   }
+
+  // Batches in an oven now are on their way to the shelf, so today's plan counts them as stock.
+  const inOven = {}
+  if (planningToday) for (const b of bakes) inOven[b.name] = (inOven[b.name] || 0) + b.qty
 
   const rows = forecast && curves ? forecast.products.map(p => {
     const batchMins = batchDurations[p.name] || 120
@@ -644,15 +728,20 @@ export default function App() {
       curves,
       shares: curves.products[p.name][kind],
       dayQty: p.predicted_qty * (1 + adjustment * 0.1),
-      onHand: hand,
+      onHand: hand + (inOven[p.name] || 0),
       fromMin: curves.open_min,
       batchMins,
       batchSize,
       sold: soldToday[p.name] || 0,
       nowMin: planningToday ? now.getHours() * 60 + now.getMinutes() : null,
     })
-    return { name: p.name, product: p, adjustment, onHand: hand, batchMins, batchSize, plan }
+    return { name: p.name, product: p, adjustment, onHand: hand, inOven: inOven[p.name] || 0, batchMins, batchSize, plan }
   }) : []
+
+  // Suggested oven schedule. Today, an oven with a batch in it is taken until that batch is ready.
+  const busy = {}
+  if (planningToday) for (const b of bakes) busy[b.ovenId] = [minuteOfDay(b.start), minuteOfDay(b.ready)]
+  const schedule = curves ? scheduleBatches(rows, ovens, busy, curves.close_min) : []
 
   // Reorder animation: after each render, slide every row from where it was
   // to where it is now; a row that just stopped needing a bake glows green.
@@ -698,7 +787,7 @@ export default function App() {
   return (
     <>
       {rows.length > 0 && (
-        <PrintSheet
+        page === 'kitchen' ? <KitchenPrintSheet schedule={schedule} ovens={ovens} date={activeDate} /> : <PrintSheet
           rows={sorted}
           dow={activeDow}
           date={activeDate}
@@ -723,6 +812,7 @@ export default function App() {
         <div className="tab-bar">
           {[
             { key: 'plan',     label: 'Plan' },
+            { key: 'kitchen',  label: 'Kitchen' },
             { key: 'sales',    label: 'Sales' },
             { key: 'settings', label: 'Settings' },
           ].map(({ key, label }) => (
@@ -735,6 +825,30 @@ export default function App() {
         </div>
       </div>
 
+      {(page === 'plan' || page === 'kitchen') && (
+      <div className="demo-bar">
+        <button className={`demo-bar-btn${demoMinute !== null ? ' on' : ''}`} onClick={() => setDemoBarOpen(o => !o)}
+          aria-expanded={demoBarOpen}>
+          {demoMinute !== null ? `Demo time ${fmtMin(demoMinute)}` : 'Demo time'} <span className="demo-caret">{demoBarOpen ? '▲' : '▼'}</span>
+        </button>
+        {demoBarOpen && (
+          <div className="demo-bar-panel">
+            <input
+              type="range" min="240" max="1320" step="5"
+              value={now.getHours() * 60 + now.getMinutes()}
+              onChange={e => setDemoMinute(Number(e.target.value))}
+              aria-label="Demo time"
+            />
+            <span className="demo-bar-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
+            <button className="demo-bar-live" onClick={() => setDemoMinute(null)} disabled={demoMinute === null}>
+              Back to live
+            </button>
+          </div>
+        )}
+      </div>
+      )}
+
+
       {page === 'plan' && (
         <div className="plan-subheader">
           <button
@@ -743,7 +857,7 @@ export default function App() {
             title="Click to explore model parameters"
           >
             Production Plan — {DAYS[activeDow]}
-            {demoOpen && !planningToday && (
+            {demoOpen && activeDateStr !== isoDate(realNow) && (
               <span className="day-label-date">
                 {activeDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
               </span>
@@ -847,7 +961,15 @@ export default function App() {
                 batchSize={r.batchSize}
                 onHand={r.onHand}
                 onHandChange={val => handleOnHand(r.name, val)}
-                onMadeBatch={qty => handleMadeBatch(r.name, qty)}
+                inOven={r.inOven}
+                ovens={ovens}
+                bakes={planningToday ? bakes : null}
+                onStartBatch={(qty, ovenId) => handleStartBatch(r.name, qty, ovenId, r.batchMins)}
+                onFinishBatch={handleTakeOut}
+                nowMs={now.getTime()}
+                picking={pickingFor === r.name}
+                setPicking={open => setPickingFor(open ? r.name : null)}
+                onGoKitchen={() => setPage('kitchen')}
                 rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
                 showSellout={sortBy === 'sellout'}
                 whyOpen={explainFor === r.name}
@@ -914,6 +1036,27 @@ export default function App() {
             </tbody>
           </table>
         </>
+      )}
+
+      {page === 'kitchen' && (
+        rows.length > 0 ? (
+          <KitchenTab
+            ovens={ovens}
+            bakes={bakes}
+            schedule={schedule}
+            isToday={planningToday}
+            now={now.getTime()}
+            onAddOven={handleAddOven}
+            onRenameOven={(id, name) => setOvens(o => o.map(x => (x.id === id ? { ...x, name } : x)))}
+            onRemoveOven={id => setOvens(o => o.filter(x => x.id !== id))}
+            onTakeOut={handleTakeOut}
+            onStartBatch={handleStartBatch}
+            products={rows.map(r => r.name)}
+            onEditBake={handleEditBake}
+          />
+        ) : (
+          <p className="loading">Loading forecast…</p>
+        )
       )}
 
       {page === 'settings' && (

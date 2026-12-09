@@ -111,6 +111,48 @@ body {
 
 /* ── Tab bar (inside .app-nav) ──────────────────────────────────────────── */
 
+.demo-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: -6px 0 18px;
+}
+.demo-bar-btn {
+  font-family: inherit;
+  font-size: 0.75rem;
+  color: var(--text-3);
+  background: none;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.demo-bar-btn:hover { color: var(--text-2); }
+.demo-bar-btn.on { color: var(--accent); font-weight: 600; }
+.demo-bar-btn .demo-caret { font-size: 0.6rem; margin-left: 2px; }
+.demo-bar-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.demo-bar-panel input { flex: 1; accent-color: var(--accent); }
+.demo-bar-val { width: 44px; text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.demo-bar-live {
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.demo-bar-live:disabled { color: var(--text-3); cursor: default; }
+
 .tab-bar {
   display: flex;
   gap: 0;
@@ -282,6 +324,10 @@ body {
 }
 .made-batch-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
 .made-batch-btn:active { transform: translateY(1px); }
+.made-batch-btn.open { border-color: var(--accent); background: var(--accent-soft); }
+.made-batch-btn.finish { color: #8A5A20; border-color: #D9B48A; background: #FDF8F1; }
+.made-batch-btn.finish:hover { border-color: #8A5A20; }
+.made-batch-btn.finish.done { color: white; border-color: var(--green); background: var(--green); font-weight: 600; }
 .made-batch-btn.flash {
   color: var(--green);
   border-color: var(--green);
@@ -1148,6 +1194,335 @@ tbody tr:hover td { background: var(--surface); }
 
 /* ── Print sheet (paper only) ───────────────────────────────────────────── */
 
+/* ── Start a batch in an oven (plan rows) ───────────────────────────────── */
+
+.start-batch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.oven-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-size: 0.76rem;
+}
+.oven-picker-label { color: var(--text-3); }
+
+.oven-pick {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.oven-pick:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.oven-pick:disabled { color: var(--text-3); cursor: default; }
+.oven-pick-busy { font-weight: 400; }
+
+/* ── Kitchen tab ────────────────────────────────────────────────────────── */
+
+.k-section + .k-section { margin-top: 44px; }
+
+.k-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--text);
+}
+.k-head h2 {
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.k-link {
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.k-link:hover { text-decoration: underline; }
+.k-link.quiet { color: var(--text-3); }
+
+.k-empty { font-size: 0.9rem; color: var(--text-2); margin: 18px 0 0; }
+
+/* Shared row grid: time | product | qty | oven */
+
+.k-batch {
+  display: grid;
+  grid-template-columns: 120px 1fr 48px 88px;
+  column-gap: 20px;
+  align-items: baseline;
+  padding: 14px 12px;
+  border-bottom: 1px solid #EAE7E2;
+}
+
+/* Ovens: each one an icon that shows its state */
+
+.k-ovens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 32px;
+  padding: 24px 0 4px;
+}
+
+.k-oven {
+  width: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.k-oven-box {
+  --ink: var(--text-3);
+  position: relative;
+  width: 132px;
+  height: 116px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px 12px;
+}
+.k-oven.baking .k-oven-box { --ink: var(--text); }
+.k-oven.ready  .k-oven-box { --ink: var(--green); }
+
+.k-oven-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin: 0 -12px;
+  padding: 0 9px;
+  border-bottom: 2px solid var(--ink);
+}
+.k-knob { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.k-display {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.k-handle {
+  height: 3px;
+  margin: 8px 18px 7px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.k-window {
+  position: relative;
+  flex: 1;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+}
+.k-fill {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: #F3E2C7;
+  transition: height 0.4s;
+}
+.k-oven.ready .k-fill { background: var(--green-soft); }
+.k-window-text {
+  position: relative;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  font-weight: 600;
+  color: var(--text);
+}
+.k-oven.free .k-window-text { font-weight: 400; color: var(--text-3); }
+.k-oven.ready .k-window-text { color: var(--green); }
+
+.k-oven-name {
+  width: 100%;
+  margin-top: 8px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--text-2);
+  background: none;
+  border: none;
+  padding: 0;
+  outline: none;
+}
+.k-oven-name:focus { color: var(--text); text-decoration: underline; }
+
+.k-oven-act { margin-top: 3px; font-size: 0.8rem; font-weight: 500; }
+.k-oven-act.late { color: var(--red); }
+.k-oven.ready .k-oven-act { color: var(--green); font-weight: 600; }
+.k-remove { color: var(--text-3); opacity: 0; }
+.k-oven:hover .k-remove { opacity: 1; }
+
+/* Schedule */
+
+.k-time {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.k-end { color: var(--text-3); font-weight: 400; font-size: 0.82rem; }
+.k-name {
+  font-size: 1rem;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-qty {
+  font-size: 0.85rem;
+  color: var(--text-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.k-where {
+  font-size: 0.82rem;
+  color: var(--text-3);
+  text-align: right;
+}
+
+/* Status: red needs attention, dark is upcoming, muted is done. */
+.k-batch.next .k-name,
+.k-batch.next .k-time { font-weight: 600; }
+.k-batch.overdue .k-time { color: var(--red); }
+.k-batch.overdue .k-end { color: var(--red); opacity: 0.6; }
+
+/* in an oven now: pinned on top, in the oven window's warm colour */
+.k-batch.inoven {
+  box-shadow: inset 3px 0 0 #C99A5B;
+  background: #FBF4EA;
+}
+.k-batch.inoven .k-name { font-weight: 600; }
+.k-batch.inoven.ready { box-shadow: inset 3px 0 0 var(--green); background: var(--green-soft); }
+.k-batch.inoven.ready .k-time { color: var(--green); }
+
+/* Now: what needs doing, large and dark. Later: greyed out. */
+.k-batch.focus { padding-top: 16px; padding-bottom: 16px; }
+.k-batch.focus .k-name { font-size: 1.1rem; font-weight: 600; }
+.k-batch.focus .k-time { font-size: 1.02rem; font-weight: 600; }
+.k-batch.focus .k-qty { font-size: 0.95rem; color: var(--text); font-weight: 600; }
+.k-batch.focus .k-where { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+
+.k-later { height: 22px; border-bottom: 1px solid #EAE7E2; }
+.k-batch.later .k-time,
+.k-batch.later .k-qty,
+.k-batch.later .k-where { color: var(--text-3); font-weight: 400; }
+.k-batch.later .k-name { color: var(--text-2); }
+
+.k-edit {
+  margin-left: 8px;
+  padding: 2px;
+  color: var(--text-3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  vertical-align: 1px;
+}
+.k-edit:hover { color: var(--accent); }
+
+.k-batch.editing { align-items: center; }
+.k-edit-name,
+.k-edit-qty {
+  font-family: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px 6px;
+  outline: none;
+  min-width: 0;
+}
+.k-edit-name:focus, .k-edit-qty:focus { border-color: var(--accent); }
+.k-edit-qty { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.k-edit-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* the line marking the current time */
+.k-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.k-now::after { content: ''; flex: 1; height: 1.5px; background: var(--accent); }
+
+.k-batch.done .k-name { color: var(--text-2); }
+.k-batch.done .k-time,
+.k-batch.done .k-end,
+.k-batch.done .k-qty,
+.k-batch.done .k-where { color: var(--text-3); }
+
+/* Collapsible groups (Done, couldn't be scheduled) */
+
+.k-fold { margin-top: 28px; }
+.k-fold-btn {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--text-2);
+  background: none;
+  border: none;
+  border-bottom: 1px solid #EAE7E2;
+  padding: 0 0 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.k-fold-btn.alert { color: var(--red); }
+.k-fold-count { color: var(--text-3); }
+.k-chevron {
+  margin-left: auto;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid var(--text-2);
+  border-bottom: 1.5px solid var(--text-2);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.15s;
+}
+.k-chevron.open { transform: rotate(225deg) translate(-2px, -2px); }
+.k-fold-btn.alert .k-chevron { border-color: var(--red); }
+.k-fold-btn:hover .k-chevron { border-color: var(--text); }
+.k-fold-body.compact .k-batch { padding: 8px 0; }
+.k-fold-body.compact .k-name { font-size: 0.92rem; }
+
+@media (max-width: 600px) {
+  .k-batch { grid-template-columns: 92px 1fr 36px 64px; column-gap: 12px; }
+  .k-ovens { gap: 20px 16px; }
+}
+
 .print-sheet { display: none; }
 
 @media print {
@@ -1266,6 +1641,42 @@ tbody tr:hover td { background: var(--surface); }
     font-weight: 600;
   }
   .ps-rule { border-bottom: 0.5pt solid #aaa; height: 8mm; }
+
+  .kps-ovens {
+    display: grid;
+    gap: 0 8mm;
+    align-items: start;
+  }
+  .kps-oven { break-inside: avoid; }
+  .kps-oven-name {
+    font-family: 'EB Garamond', Garamond, Georgia, serif;
+    font-size: 16pt;
+    font-weight: 600;
+    margin: 0 0 1mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1.5pt solid #000;
+  }
+  .kps-batch {
+    display: grid;
+    grid-template-columns: 6mm 14mm 1fr auto;
+    grid-template-rows: auto auto;
+    column-gap: 2mm;
+    align-items: baseline;
+    padding: 2.5mm 0;
+    border-bottom: 0.5pt solid #bbb;
+    break-inside: avoid;
+  }
+  .kps-batch .ps-box { grid-row: 1 / 3; align-self: center; }
+  .kps-time { font-size: 13pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kps-name { font-size: 11pt; font-weight: 600; }
+  .kps-qty  { font-size: 11pt; font-weight: 700; text-align: right; }
+  .kps-out  { grid-column: 2 / 5; font-size: 8pt; color: #666; }
+  .kps-unplaced {
+    margin-top: 6mm;
+    font-size: 9pt;
+    padding-top: 2mm;
+    border-top: 0.75pt solid #000;
+  }
 
   .ps-footer {
     display: flex;
