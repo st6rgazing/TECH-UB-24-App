@@ -271,23 +271,21 @@ function signed(n) {
 
 // One line per model input: what it was, where it came from, and how many
 // units it added to or took from an average day.
+// The inputs that moved this forecast, biggest first. Inputs with no effect are left out.
 function whyInputs(exp, e, date) {
   const dow = (date.getDay() + 6) % 7
-  const given = exp.given
   const { temp_c, precip_mm, is_jour_ferie, is_vacances } = exp.inputs
   const describe = {
-    weekday: [DAYS[dow], 'from the date'],
-    season:  [MONTHS[date.getMonth()], 'from the date'],
-    holiday: [is_jour_ferie ? 'Public holiday' : 'Not a public holiday',
-              given.is_jour_ferie ? 'demo switch' : 'French public holiday calendar'],
-    school:  [is_vacances ? 'School holidays' : 'Not school holidays',
-              given.is_vacances ? 'demo switch' : `model's school-holiday list, which ends ${exp.school_holidays_through}`],
-    temp:    [`${temp_c} °C`, given.temp_c ? 'demo slider' : 'default, no live weather forecast'],
-    rain:    [`${precip_mm} mm rain`, given.precip_mm ? 'demo slider' : 'default, no live weather forecast'],
-    sales:   ['Recent sales',
-              `last ${DAYS[dow]} sold ${e.sales_inputs.lag_7}, 4-week average ${e.sales_inputs.rolling_4w}/day; sales data ends ${exp.sales_history_through}`],
+    weekday: [DAYS[dow]],
+    season:  [MONTHS[date.getMonth()]],
+    holiday: [is_jour_ferie ? 'Public holiday' : 'No public holiday'],
+    school:  [is_vacances ? 'School holidays' : 'No school holidays'],
+    temp:    [`${temp_c} °C`],
+    rain:    [precip_mm > 0 ? `${precip_mm} mm rain` : 'No rain'],
+    sales:   ['Recent sales', `last ${DAYS[dow].slice(0, 3)} ${e.sales_inputs.lag_7} · 4-week avg ${Math.round(e.sales_inputs.rolling_4w)}`],
   }
   return Object.entries(e.effects)
+    .filter(([, effect]) => Math.round(effect) !== 0)
     .map(([group, effect]) => ({ group, effect, label: describe[group]?.[0] ?? group, source: describe[group]?.[1] ?? '' }))
     .sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect))
 }
@@ -297,20 +295,18 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
   const e = exp?.products.find(p => p.name === product.name)
   return (
     <div className="why-panel">
-      <div className="why-title">What drove this forecast</div>
+      <div className="why-title">Forecast</div>
       {!e ? (
-        <div className="why-loading">Working it out…</div>
+        <div className="why-loading">…</div>
       ) : (
         <>
           <div className="why-line why-base">
-            <span className="why-label">Average day
-              <span className="why-source">model's forecast averaged across {date.getFullYear()}, at 12 °C and dry</span>
-            </span>
+            <span className="why-label">Average day</span>
             <span className="why-num">{Math.round(e.average_day_qty)}</span>
           </div>
           {whyInputs(exp, e, date).map(r => (
             <div key={r.group} className="why-line">
-              <span className="why-label">{r.label}<span className="why-source">{r.source}</span></span>
+              <span className="why-label">{r.label}{r.source && <span className="why-source">{r.source}</span>}</span>
               <span className={`why-num ${Math.round(r.effect) > 0 ? 'up' : Math.round(r.effect) < 0 ? 'down' : 'zero'}`}>
                 {signed(r.effect)}
               </span>
@@ -322,13 +318,13 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
           </div>
           {adjustment !== 0 && (
             <div className="why-line">
-              <span className="why-label">Your ↑/↓ adjustment<span className="why-source">{adjustment > 0 ? '+' : ''}{adjustment * 10}%</span></span>
+              <span className="why-label">Your adjustment<span className="why-source">{adjustment > 0 ? '+' : ''}{adjustment * 10}%</span></span>
               <span className={`why-num ${adjustment > 0 ? 'up' : 'down'}`}>{signed(product.predicted_qty * adjustment * 0.1)}</span>
             </div>
           )}
           {plan.sold > 0 && (
             <div className="why-line">
-              <span className="why-label">Still to sell today<span className="why-source">{plan.sold} sold so far</span></span>
+              <span className="why-label">Still to sell<span className="why-source">{plan.sold} sold</span></span>
               <span className="why-num">{plan.remaining}</span>
             </div>
           )}
