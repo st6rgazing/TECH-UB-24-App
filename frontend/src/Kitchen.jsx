@@ -148,20 +148,71 @@ function BakeLine({ bake, products, onSave, ...line }) {
   )
 }
 
+// A batch to put in now, with a pencil to put in something else, a different
+// amount, or in another oven. Starting it updates the plan and the schedule.
+function PlannedLine({ products, productMins, ovens, bakes, onStart, ...line }) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(line.name)
+  const [qty, setQty] = useState(String(line.qty))
+  const freeOvens = ovens.filter(o => !bakes.some(b => b.ovenId === o.id))
+  const [ovenId, setOvenId] = useState(null)
+
+  function open() {
+    setName(line.name)
+    setQty(String(line.qty))
+    setOvenId((freeOvens.find(o => o.id === line.ovenId) ?? freeOvens[0])?.id ?? null)
+    setEditing(true)
+  }
+  function start() {
+    const n = Math.round(Number(qty))
+    if (n > 0 && ovenId !== null) onStart(name, n, ovenId, productMins[name] ?? 120)
+    setEditing(false)
+  }
+
+  if (!editing) {
+    return (
+      <BatchLine {...line} focus
+        edit={<button className="k-edit" onClick={open} title="Put in something else or a different amount" aria-label="Edit batch"><PencilIcon /></button>} />
+    )
+  }
+  return (
+    <div className={`k-batch ${line.state} focus editing planned`}>
+      <span className="k-time">{fmtMin(line.start)}</span>
+      <select className="k-edit-name" value={name} onChange={e => setName(e.target.value)} aria-label="Product">
+        {products.map(p => <option key={p} value={p}>{titleCase(p)}</option>)}
+      </select>
+      <input className="k-edit-qty" type="number" min="1" value={qty} autoFocus
+        onChange={e => setQty(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') start(); if (e.key === 'Escape') setEditing(false) }}
+        aria-label="Quantity" />
+      <select className="k-edit-name" value={ovenId ?? ''} onChange={e => setOvenId(Number(e.target.value))}
+        aria-label="Oven" disabled={!freeOvens.length}>
+        {freeOvens.length ? freeOvens.map(o => <option key={o.id} value={o.id}>{o.name}</option>)
+          : <option value="">No oven free</option>}
+      </select>
+      <span className="k-edit-actions">
+        <button className="k-link" onClick={start} disabled={ovenId === null}>Put in</button>
+        <button className="k-link quiet" onClick={() => setEditing(false)}>Cancel</button>
+      </span>
+    </div>
+  )
+}
+
 function BatchLine({ start, ready, name, qty, oven, state, focus, edit }) {
   return (
     <div className={`k-batch ${state}${focus ? ' focus' : ''}`}>
       <span className="k-time">
         {start != null && <>{fmtMin(start)}{state !== 'later' && <span className="k-end">–{fmtMin(ready)}</span>}</>}
       </span>
-      <span className="k-name">{titleCase(name)}{edit}</span>
-      <span className="k-qty">{qty}</span>
-      <span className="k-where">{oven ?? ''}</span>
+      <span className="k-name">
+        {titleCase(name)}<span className="k-qty">×{qty}</span>{edit}
+      </span>
+      <span className="k-where">{oven ? `→ ${oven}` : ''}</span>
     </div>
   )
 }
 
-export function KitchenTab({ ovens, bakes, schedule, isToday, now, products, onAddOven, onRenameOven, onRemoveOven, onTakeOut, onStartBatch, onEditBake }) {
+export function KitchenTab({ ovens, bakes, schedule, isToday, now, products, productMins, onAddOven, onRenameOven, onRemoveOven, onTakeOut, onStartBatch, onEditBake }) {
   const nowMin = minuteOfDay(now)
   const [showDone, setShowDone] = useState(false)
   const [showUnplaced, setShowUnplaced] = useState(false)
@@ -220,7 +271,7 @@ export function KitchenTab({ ovens, bakes, schedule, isToday, now, products, onA
         </div>
       </section>
 
-      <section className="k-section">
+      <section className="k-section k-schedule">
         <div className="k-head">
           <h2>Schedule</h2>
           {schedule.length > 0 && <button className="k-link" onClick={() => window.print()}>Print</button>}
@@ -236,7 +287,8 @@ export function KitchenTab({ ovens, bakes, schedule, isToday, now, products, onA
                 <div className="k-now"><span>Now {fmtMin(nowMin)}</span></div>
                 {nowRows.map((i, n) => i.bake
                   ? <BakeLine key={i.bake.id} {...i} products={products} onSave={onEditBake} />
-                  : <BatchLine key={`n${n}`} {...i} focus />)}
+                  : <PlannedLine key={`n${n}-${i.name}-${i.start}`} {...i} products={products} productMins={productMins}
+                      ovens={ovens} bakes={bakes} onStart={onStartBatch} />)}
                 {later.length > 0 && <div className="k-later" />}
                 {later.map((i, n) => <BatchLine key={`l${n}`} {...i} state="later" />)}
               </>
@@ -257,8 +309,7 @@ export function KitchenTab({ ovens, bakes, schedule, isToday, now, products, onA
                     {unplacedByProduct.map(g => (
                       <div key={g.name} className="k-batch unplaced">
                         <span className="k-time">{g.batches} {g.batches === 1 ? 'batch' : 'batches'}</span>
-                        <span className="k-name">{titleCase(g.name)}</span>
-                        <span className="k-qty">{g.qty}</span>
+                        <span className="k-name">{titleCase(g.name)}<span className="k-qty">×{g.qty}</span></span>
                         <span />
                       </div>
                     ))}

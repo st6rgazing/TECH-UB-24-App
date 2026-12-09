@@ -526,6 +526,18 @@ body {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+.row-next-more {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.row-next-more .k-chevron { margin-left: 0; width: 6px; height: 6px; border-color: var(--text-3); }
+.row-next-more:hover .k-chevron { border-color: var(--text); }
 
 .timing-sep {
   color: var(--border);
@@ -1230,15 +1242,14 @@ tbody tr:hover td { background: var(--surface); }
 
 /* ── Kitchen tab ────────────────────────────────────────────────────────── */
 
-.k-section + .k-section { margin-top: 44px; }
+.k-section + .k-section { margin-top: 36px; }
+.k-schedule { max-width: 560px; }
 
 .k-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding-bottom: 10px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--text);
+  margin-bottom: 6px;
 }
 .k-head h2 {
   font-family: 'EB Garamond', Georgia, serif;
@@ -1261,11 +1272,11 @@ tbody tr:hover td { background: var(--surface); }
 
 .k-empty { font-size: 0.9rem; color: var(--text-2); margin: 18px 0 0; }
 
-/* Shared row grid: time | product | qty | oven */
+/* Schedule row: time | product ×qty | → oven */
 
 .k-batch {
   display: grid;
-  grid-template-columns: 120px 1fr 48px 88px;
+  grid-template-columns: 104px 1fr auto;
   column-gap: 20px;
   align-items: baseline;
   padding: 14px 12px;
@@ -1381,8 +1392,7 @@ tbody tr:hover td { background: var(--surface); }
 
 .k-time {
   font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--text);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1396,20 +1406,20 @@ tbody tr:hover td { background: var(--surface); }
   white-space: nowrap;
 }
 .k-qty {
-  font-size: 0.85rem;
+  margin-left: 8px;
+  font-size: 0.88rem;
+  font-weight: 400;
   color: var(--text-2);
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .k-where {
-  font-size: 0.82rem;
-  color: var(--text-3);
-  text-align: right;
+  font-size: 0.88rem;
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 /* Status: red needs attention, dark is upcoming, muted is done. */
-.k-batch.next .k-name,
-.k-batch.next .k-time { font-weight: 600; }
+.k-batch.next .k-time { color: var(--text); }
 .k-batch.overdue .k-time { color: var(--red); }
 .k-batch.overdue .k-end { color: var(--red); opacity: 0.6; }
 
@@ -1424,15 +1434,16 @@ tbody tr:hover td { background: var(--surface); }
 
 /* Now: what needs doing, large and dark. Later: greyed out. */
 .k-batch.focus { padding-top: 16px; padding-bottom: 16px; }
-.k-batch.focus .k-name { font-size: 1.1rem; font-weight: 600; }
-.k-batch.focus .k-time { font-size: 1.02rem; font-weight: 600; }
-.k-batch.focus .k-qty { font-size: 0.95rem; color: var(--text); font-weight: 600; }
-.k-batch.focus .k-where { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+.k-batch.focus .k-name { font-size: 1.08rem; font-weight: 600; }
+.k-batch.focus .k-time { font-size: 1rem; color: var(--text); }
+.k-batch.focus.overdue .k-time { color: var(--red); }
+.k-batch.focus.inoven.ready .k-time { color: var(--green); }
+.k-batch.focus .k-where { font-size: 0.95rem; }
 
 .k-later { height: 22px; border-bottom: 1px solid #EAE7E2; }
 .k-batch.later .k-time,
 .k-batch.later .k-qty,
-.k-batch.later .k-where { color: var(--text-3); font-weight: 400; }
+.k-batch.later .k-where { color: var(--text-3); }
 .k-batch.later .k-name { color: var(--text-2); }
 
 .k-edit {
@@ -1446,7 +1457,9 @@ tbody tr:hover td { background: var(--surface); }
 }
 .k-edit:hover { color: var(--accent); }
 
-.k-batch.editing { align-items: center; }
+.k-batch.editing { align-items: center; grid-template-columns: 104px 1fr 60px auto; }
+.k-batch.editing.planned { grid-template-columns: 64px 1fr 56px 96px auto; column-gap: 10px; }
+.k-edit-actions .k-link:disabled { color: var(--text-3); cursor: default; text-decoration: none; }
 .k-edit-name,
 .k-edit-qty {
   font-family: inherit;

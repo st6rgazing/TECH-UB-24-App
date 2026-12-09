@@ -348,7 +348,8 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
   )
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showWhy }) {
+  const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
   const [flash, setFlash] = useState(0)   // units just added, shown briefly
@@ -394,12 +395,14 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
         <div className="row-header">
           <span className="row-name">
             {titleCase(product.name)}
-            <button
-              className={`why-btn${whyOpen ? ' open' : ''}`}
-              onClick={onWhy}
-              title="What drove this forecast"
-              aria-expanded={whyOpen}
-            >?</button>
+            {showWhy && (
+              <button
+                className={`why-btn${whyOpen ? ' open' : ''}`}
+                onClick={onWhy}
+                title="What drove this forecast"
+                aria-expanded={whyOpen}
+              >?</button>
+            )}
           </span>
           {flash ? (
             <span className="made-batch-btn flash">+{flash} on hand</span>
@@ -468,7 +471,7 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                   </button>
                 )}
               </div>
-              {plan.sold > 0 && (
+              {showSoldToday && plan.sold > 0 && (
                 <div className="sold-today">
                   <span className="on-hand-label">sold today</span>
                   <span className="sold-today-val">{plan.sold}</span>
@@ -512,8 +515,13 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 
             {later.length > 0 && (
               <div className="row-next">
-                Then {later.slice(0, 4).map(b => fmtMin(b.start)).join(' · ')}
-                {later.length > 4 && ` +${later.length - 4} more`}
+                Then {(showLater ? later : later.slice(0, 1)).map(b => fmtMin(b.start)).join(' · ')}
+                {later.length > 1 && (
+                  <button className="row-next-more" onClick={() => setShowLater(v => !v)}
+                    aria-expanded={showLater} title={showLater ? 'Show less' : `Show ${later.length - 1} more`}>
+                    <span className={`k-chevron${showLater ? ' open' : ''}`} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
 
@@ -542,6 +550,12 @@ export default function App() {
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
+  // Display options kept across visits: "sold today" under on hand (off), the "?" forecast breakdown (on).
+  const [display, setDisplay] = useState(() => {
+    const d = { soldToday: false, why: true }
+    try { return { ...d, ...JSON.parse(localStorage.getItem('mise-display') || '{}') } } catch { return d }
+  })
+  const setDisplayOpt = (key, value) => setDisplay(d => ({ ...d, [key]: value }))
   const [showBatchModal, setShowBatchModal] = useState(false)
   const [batchModalFocus, setBatchModalFocus] = useState(null)
   const [onHand, setOnHand] = useState(() => {
@@ -599,6 +613,9 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('mise-sales', JSON.stringify(localSales)) } catch { /* storage full or blocked */ }
   }, [localSales])
+  useEffect(() => {
+    try { localStorage.setItem('mise-display', JSON.stringify(display)) } catch { /* storage full or blocked */ }
+  }, [display])
   useEffect(() => {
     try {
       localStorage.setItem('mise-ovens', JSON.stringify(ovens))
@@ -825,7 +842,7 @@ export default function App() {
         </div>
       </div>
 
-      {(page === 'plan' || page === 'kitchen') && (
+      {page === 'kitchen' && (
       <div className="demo-bar">
         <button className={`demo-bar-btn${demoMinute !== null ? ' on' : ''}`} onClick={() => setDemoBarOpen(o => !o)}
           aria-expanded={demoBarOpen}>
@@ -906,6 +923,17 @@ export default function App() {
               />
             </label>
             <label className="demo-field">
+              <span className="demo-field-label">Time</span>
+              <div className="demo-slider-row">
+                <input
+                  type="range" min="240" max="1320" step="5"
+                  value={now.getHours() * 60 + now.getMinutes()}
+                  onChange={e => setDemoMinute(Number(e.target.value))}
+                />
+                <span className="demo-slider-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
+              </div>
+            </label>
+            <label className="demo-field">
               <span className="demo-field-label">Temperature</span>
               <div className="demo-slider-row">
                 <input
@@ -958,6 +986,8 @@ export default function App() {
                 batchMins={r.batchMins}
                 onEditBatch={() => { setBatchModalFocus(r.name); setShowBatchModal(true) }}
                 showBatchCounts={showBatchCounts}
+                showSoldToday={display.soldToday}
+                showWhy={display.why}
                 batchSize={r.batchSize}
                 onHand={r.onHand}
                 onHandChange={val => handleOnHand(r.name, val)}
@@ -972,7 +1002,7 @@ export default function App() {
                 onGoKitchen={() => setPage('kitchen')}
                 rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
                 showSellout={sortBy === 'sellout'}
-                whyOpen={explainFor === r.name}
+                whyOpen={display.why && explainFor === r.name}
                 onWhy={() => setExplainFor(f => (f === r.name ? null : r.name))}
                 explanation={explanation?.body === modelBody ? explanation.data : null}
                 date={activeDate}
@@ -1052,6 +1082,7 @@ export default function App() {
             onTakeOut={handleTakeOut}
             onStartBatch={handleStartBatch}
             products={rows.map(r => r.name)}
+            productMins={Object.fromEntries(rows.map(r => [r.name, r.batchMins]))}
             onEditBake={handleEditBake}
           />
         ) : (
@@ -1077,6 +1108,20 @@ export default function App() {
                 <p className="settings-row-hint">Display "2× full · 1× half" on each product row</p>
               </div>
               <Toggle checked={showBatchCounts} onChange={setShowBatchCounts} />
+            </div>
+            <div className="settings-row">
+              <div>
+                <span className="settings-row-name">Show sold today</span>
+                <p className="settings-row-hint">Display how many of each product have sold today, under on hand</p>
+              </div>
+              <Toggle checked={display.soldToday} onChange={v => setDisplayOpt('soldToday', v)} />
+            </div>
+            <div className="settings-row">
+              <div>
+                <span className="settings-row-name">Show forecast breakdown</span>
+                <p className="settings-row-hint">Display the "?" next to each product that explains its forecast</p>
+              </div>
+              <Toggle checked={display.why} onChange={v => setDisplayOpt('why', v)} />
             </div>
           </div>
         </div>
