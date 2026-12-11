@@ -80,6 +80,11 @@ def holiday_flags(model: dict, day: date) -> tuple[int, int]:
     )
 
 
+DOW_COLS   = ("is_mon", "is_tue", "is_wed", "is_thu", "is_fri", "is_sat", "is_sun")
+MONTH_COLS = ("is_jan", "is_feb", "is_mar", "is_apr", "is_may", "is_jun",
+              "is_jul", "is_aug", "is_sep", "is_oct", "is_nov", "is_dec")
+
+
 def build_features(model: dict, product: dict, day: date, temp_c: float, precip_mm: float,
                    is_jour_ferie: int, is_vacances: int) -> list[float]:
     """The model's inputs for one product and one day, in the model's order."""
@@ -98,6 +103,10 @@ def build_features(model: dict, product: dict, day: date, temp_c: float, precip_
         "lag_7":         lag_7,
         "rolling_4w":    rolling_4w,
     }
+    for i, name in enumerate(DOW_COLS):
+        values[name] = int(dow == i)
+    for i, name in enumerate(MONTH_COLS, start=1):
+        values[name] = int(day.month == i)
     return [float(values[name]) for name in model["features"]]
 
 
@@ -163,8 +172,8 @@ def predict(model: dict, day: date, temp_c: float = DEFAULT_TEMP_C, precip_mm: f
 # groups it reads (at most a few), which keeps this cheap.
 
 INPUT_GROUPS = {
-    "weekday": ("day_of_week", "is_weekend", "is_mon", "is_tue", "is_wed", "is_thu", "is_fri", "is_sat", "is_sun"),
-    "season":  ("month", "week_of_year", "is_first_half"),
+    "weekday": ("day_of_week", "is_weekend", *DOW_COLS),
+    "season":  ("month", *MONTH_COLS, "week_of_year", "is_first_half"),
     "holiday": ("is_jour_ferie",),
     "school":  ("is_vacances",),
     "temp":    ("temp_c",),
