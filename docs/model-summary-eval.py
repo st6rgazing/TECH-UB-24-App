@@ -1,6 +1,6 @@
 # v1 vs v2 on the same held-out days and the same baseline.
 # Held-out = model_v2.random_week_split (random 30% of calendar weeks, every month).
-# Cost: overstock 50% x (forecast - actual) x price; understock 130% x (actual - forecast) x price.
+# Cost: overstock 50% x (forecast - actual) x price; understock (actual - forecast) x price.
 import sys, json, importlib.util, pathlib, warnings; warnings.filterwarnings("ignore"); sys.dont_write_bytecode = True
 import numpy as np, pandas as pd
 from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
@@ -9,7 +9,7 @@ def load(name, f):
     s = importlib.util.spec_from_file_location(name, REPO / f); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 v1 = load("v1", "model.py"); v2 = load("v2", "model_v2.py")
 TOP, F = v2.TOP_PRODUCTS, v2.FEATURES
-OVER, UNDER = 0.50, 1.30
+OVER, UNDER = 0.50, 1.00
 def cost(y, f): e = f - y; return np.where(e > 0, OVER * e, UNDER * -e)
 
 daily, price = v2.load_daily(v2.DATA_PATH)
