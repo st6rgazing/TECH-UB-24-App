@@ -18,9 +18,10 @@ const STEPS = [
   { title: 'Start on time', text: 'Each product shows when its next batch needs to start.' },
 ]
 
-export default function Landing() {
+// returning: back from the app, so the pastries slide in with that transition instead of popping in.
+export default function Landing({ returning }) {
   return (
-    <main className="landing">
+    <main className={`landing${returning ? ' returning' : ''}`}>
       <section className="landing-hero">
         {Object.entries(AROUND).map(([name, src]) => (
           <img key={name} className={`pastry pastry-${name}`} src={src} alt="" />

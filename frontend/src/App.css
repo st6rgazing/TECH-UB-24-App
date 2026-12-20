@@ -100,9 +100,10 @@ body {
   font-weight: 500;
   line-height: 1.2;
   text-decoration: none;
-  transition: background 0.15s;
+  transition: background 0.15s, scale 0.15s;
 }
 .landing-cta:hover { background: #3F6177; }
+.landing-cta:active { scale: 0.97; }
 .landing-cta:focus-visible { outline: 3px solid var(--deep); outline-offset: 4px; }
 
 .landing-more {
@@ -135,8 +136,44 @@ body {
   .pastry-berry      { animation-delay: 0.21s; }
   .pastry-loaf       { animation-delay: 0.28s; }
   .pastry-chocolate  { animation-delay: 0.35s; }
+  .returning .pastry { animation-name: none; }
   @keyframes pastry-in { from { opacity: 0; transform: scale(0.6); } }
 }
+
+/* ── Landing page ⇄ app ─────────────────────────────────────────────────────
+   main.jsx swaps the two in a view transition. The pastries leave to the sides,
+   MISE travels to its place in the app's header, and the pages cross-fade. */
+
+.landing-name, .app-nav h1 { view-transition-name: mise; }
+.pastry { view-transition-class: pastry-left; }
+.pastry-baguette, .pastry-berry, .pastry-chocolate { view-transition-class: pastry-right; }
+.pastry-croissant  { view-transition-name: croissant; }
+.pastry-strawberry { view-transition-name: strawberry; }
+.pastry-loaf       { view-transition-name: loaf; }
+.pastry-baguette   { view-transition-name: baguette; }
+.pastry-berry      { view-transition-name: berry; }
+.pastry-chocolate  { view-transition-name: chocolate; }
+
+::view-transition-group(mise) {
+  z-index: 1;
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1);
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.4s; }
+::view-transition-old(.pastry-left)  { animation: leave-left 0.5s cubic-bezier(0.5, 0, 0.75, 0) both; }
+::view-transition-old(.pastry-right) { animation: leave-right 0.5s cubic-bezier(0.5, 0, 0.75, 0) both; }
+::view-transition-new(.pastry-left)  { animation: leave-left 0.6s cubic-bezier(0.75, 0, 0.5, 1) reverse both; }
+::view-transition-new(.pastry-right) { animation: leave-right 0.6s cubic-bezier(0.75, 0, 0.5, 1) reverse both; }
+@keyframes leave-left  { to { translate: -50vw 0; } }
+@keyframes leave-right { to { translate: 50vw 0; } }
+
+/* The plan's rows settle in one after another, on the way in only. */
+.arriving .row { animation: row-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards; }
+.arriving .row:nth-child(2) { animation-delay: 0.31s; }
+.arriving .row:nth-child(3) { animation-delay: 0.37s; }
+.arriving .row:nth-child(4) { animation-delay: 0.43s; }
+.arriving .row:nth-child(5) { animation-delay: 0.49s; }
+@keyframes row-in { from { opacity: 0; translate: 0 18px; } }
 
 .landing-section { padding: 96px 24px; }
 .landing-section > * { max-width: 820px; margin-left: auto; margin-right: auto; }
