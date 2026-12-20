@@ -555,7 +555,9 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 }
 
 export default function App() {
-  const [page, setPage] = useState('plan')
+  const [page, setPageOnly] = useState('plan')
+  // Each tab opens at its top, not wherever the last one was scrolled to.
+  const setPage = key => { setPageOnly(key); window.scrollTo({ top: 0, behavior: 'instant' }) }
   const [forecast, setForecast] = useState(null)
   const [sortBy, setSortBy] = useState('start')
   const [adjustments, setAdjustments] = useState({})
