@@ -1371,6 +1371,9 @@ tbody tr:hover td { background: var(--surface); }
   flex-shrink: 0;
 }
 
+/* "in oven" hangs beside the row's numbers, so it doesn't push them down. */
+.start-batch .sold-today { margin-bottom: -40px; }
+
 .oven-picker {
   display: flex;
   flex-direction: column;
@@ -1672,6 +1675,8 @@ tbody tr:hover td { background: var(--surface); }
 
 @media (max-width: 600px) {
   .k-batch { grid-template-columns: 92px 1fr 36px 64px; column-gap: 12px; }
+  .start-batch .sold-today { margin-bottom: 0; }
+  .made-batch-btn.finish { padding-left: 6px; padding-right: 6px; font-size: 0.9rem; }
   .k-ovens { gap: 20px 16px; }
   .k-oven { width: calc(50% - 8px); }
 }

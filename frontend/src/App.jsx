@@ -337,7 +337,7 @@ function withUniqueIds(rows) {
   })
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showWhy }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
   const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
@@ -396,10 +396,18 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
           {flash ? (
             <span className="made-batch-btn flash">+{flash} on hand</span>
           ) : myBake ? (
-            <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
-              title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
-              Finish batch · {myOven?.name ?? 'oven'}
-            </button>
+            <div className="start-batch">
+              <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
+                title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
+                Finish batch · {myOven?.name ?? 'oven'}
+              </button>
+              {showInOven && (
+                <div className="sold-today">
+                  <span className="on-hand-label">in oven</span>
+                  <span className="sold-today-val">{inOven}</span>
+                </div>
+              )}
+            </div>
           ) : bakes ? (
             <div className="start-batch">
               <button className={`made-batch-btn${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
@@ -464,12 +472,6 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                 <div className="sold-today">
                   <span className="on-hand-label">sold today</span>
                   <span className="sold-today-val">{plan.sold}</span>
-                </div>
-              )}
-              {inOven > 0 && (
-                <div className="sold-today">
-                  <span className="on-hand-label">in oven</span>
-                  <span className="sold-today-val">{inOven}</span>
                 </div>
               )}
             </div>
@@ -541,9 +543,10 @@ export default function App() {
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
-  // Display options kept across visits: "sold today" under on hand (off), the "?" forecast breakdown (on).
+  // Display options kept across visits: "sold today" under on hand (off), "in oven"
+  // under Finish batch (on), the "?" forecast breakdown (on).
   const [display, setDisplay] = useState(() => {
-    const d = { soldToday: false, why: true }
+    const d = { soldToday: false, inOven: true, why: true }
     try { return { ...d, ...JSON.parse(localStorage.getItem('mise-display') || '{}') } } catch { return d }
   })
   const setDisplayOpt = (key, value) => setDisplay(d => ({ ...d, [key]: value }))
@@ -911,6 +914,7 @@ export default function App() {
                 onEditBatch={() => { setBatchModalFocus(r.name); setShowBatchModal(true) }}
                 showBatchCounts={showBatchCounts}
                 showSoldToday={display.soldToday}
+                showInOven={display.inOven}
                 showWhy={display.why}
                 batchSize={r.batchSize}
                 onHand={r.onHand}
@@ -1039,6 +1043,13 @@ export default function App() {
                 <p className="settings-row-hint">Display how many of each product have sold today, under on hand</p>
               </div>
               <Toggle checked={display.soldToday} onChange={v => setDisplayOpt('soldToday', v)} />
+            </div>
+            <div className="settings-row">
+              <div>
+                <span className="settings-row-name">Show in oven</span>
+                <p className="settings-row-hint">Display how many of each product are in the oven, under Finish batch</p>
+              </div>
+              <Toggle checked={display.inOven} onChange={v => setDisplayOpt('inOven', v)} />
             </div>
             <div className="settings-row">
               <div>
