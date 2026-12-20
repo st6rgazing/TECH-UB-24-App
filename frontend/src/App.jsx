@@ -919,17 +919,6 @@ export default function App() {
               />
             </label>
             <label className="demo-field">
-              <span className="demo-field-label">Time</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="240" max="1320" step="5"
-                  value={now.getHours() * 60 + now.getMinutes()}
-                  onChange={e => setDemoMinute(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
-              </div>
-            </label>
-            <label className="demo-field">
               <span className="demo-field-label">Temperature</span>
               <div className="demo-slider-row">
                 <input
