@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import Toggle from './Toggle'
-import { fmtMin } from './stock'
 
 function FlaskIcon() {
   return (
@@ -24,7 +23,7 @@ function Slider({ label, value, onChange, show, ...range }) {
 // A button in the bottom-left corner that opens the demo inputs. Closing them
 // keeps the scenario; the button stays filled in until "Back to live".
 export default function DemoControls({
-  open, setOpen, active, date, setDate, minute, setMinute, temp, setTemp, precip, setPrecip,
+  open, setOpen, active, date, setDate, temp, setTemp, precip, setPrecip,
   holiday, setHoliday, vacances, setVacances, demandPct, onOff, onResetOnHand,
 }) {
   const button = useRef(null)
@@ -51,7 +50,6 @@ export default function DemoControls({
             <span>Date</span>
             <input type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value) }} />
           </label>
-          <Slider label="Time" min="240" max="1320" step="5" value={minute} onChange={setMinute} show={fmtMin(minute)} />
           <Slider label="Temperature" min="-5" max="35" step="1" value={temp} onChange={setTemp} show={`${temp}°C`} />
           <Slider label="Rain" min="0" max="30" step="1" value={precip} onChange={setPrecip} show={`${precip} mm`} />
           <div className="demo-field"><span>Public holiday</span><Toggle label="Public holiday" checked={holiday} onChange={setHoliday} /></div>
