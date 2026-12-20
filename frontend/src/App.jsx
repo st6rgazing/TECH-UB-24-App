@@ -790,8 +790,11 @@ export default function App() {
     lastLayout.current = layout
   })
 
-  // Products with nothing left to bake always go to the bottom, whatever the sort.
+  // Whatever the sort, products in an oven now stay at the top, and the rest
+  // with nothing left to bake go to the bottom.
   const sorted = [...rows].sort((a, b) => {
+    const baking = (b.inOven > 0) - (a.inOven > 0)
+    if (baking) return baking
     const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
     if (covered) return covered
     if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
