@@ -100,7 +100,7 @@ def main() -> None:
     products, fitted = [], {}
     for name in fit.TOP_PRODUCTS:
         rows = frame[frame["article"] == name]
-        train, _ = fit.chronological_split(rows)
+        train, _ = fit.random_week_split(rows)
         model = fit.fit_model(train)
         booster = model.get_booster()
         learner = json.loads(bytes(booster.save_raw(raw_format="json")))["learner"]
