@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
 import { planProduct, dayKind, fmtMin, DEFAULT_BATCH_MINS, DEFAULT_BATCH_SIZES } from './stock'
+import DemoControls from './DemoControls'
 import Toggle from './Toggle'
 import { KitchenTab, KitchenPrintSheet, scheduleBatches, minuteOfDay } from './Kitchen'
 
@@ -566,24 +567,36 @@ export default function App() {
   const [, setClockTick] = useState(0)   // re-plan each minute: sales are compared with the curve up to now
 
   // Demo mode
-  const [demoOpen, setDemoOpen] = useState(false)
+  const [demoPanel, setDemoPanel] = useState(false)   // the controls are showing
+  const [demoOn, setDemoOn] = useState(false)         // they set the day and the model's inputs
   const [demoDate, setDemoDate] = useState(() => isoDate(new Date()))   // YYYY-MM-DD
   const [demoTemp, setDemoTemp] = useState(12)
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
   const [demoMinute, setDemoMinute] = useState(null)       // demo time of day; null = the real time
-  const [demoBarOpen, setDemoBarOpen] = useState(false)
 
   const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
   const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
 
+  // Changing any model input turns demo mode on.
+  const demoSet = set => value => { set(value); setDemoOn(true) }
+  function handleDemoOff() {
+    setDemoOn(false)
+    setDemoDate(isoDate(new Date()))
+    setDemoTemp(12)
+    setDemoPrecip(0)
+    setDemoHoliday(false)
+    setDemoVacances(false)
+    setDemoMinute(null)
+  }
+
   // The day being planned: today, or in demo mode the date picked.
-  const activeDate = demoOpen ? parseIsoDate(demoDate) : new Date()
+  const activeDate = demoOn ? parseIsoDate(demoDate) : new Date()
   const activeDateStr = isoDate(activeDate)
   const activeDow = (activeDate.getDay() + 6) % 7
   // The model's inputs, as sent to /api/predict and /api/explain.
-  const modelBody = JSON.stringify(demoOpen ? {
+  const modelBody = JSON.stringify(demoOn ? {
     date: activeDateStr,
     temp_c: demoTemp,
     precip_mm: demoPrecip,
@@ -625,7 +638,7 @@ export default function App() {
   }, [activeDateStr])
 
   // Forecast from the v2 model (on-hand is persisted separately, so it is not reset).
-  // Demo closed: the day at the model's default weather. Demo open: the controls are the inputs.
+  // Demo off: the day at the model's default weather. Demo on: the controls are the inputs.
   useEffect(() => {
     let stale = false
     fetch('/api/predict', {
@@ -706,9 +719,9 @@ export default function App() {
   // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
-  // The clock: the real time, or the demo time picked in the top bar (on the demo date, if one is picked).
+  // The clock: the real time, or the demo time picked (on the demo date, if one is picked).
   const realNow = new Date()
-  const demoClock = demoOpen || demoMinute !== null
+  const demoClock = demoOn || demoMinute !== null
   const now = demoClock ? new Date(activeDate) : realNow
   if (demoClock) {
     const m = demoMinute ?? realNow.getHours() * 60 + realNow.getMinutes()
@@ -799,7 +812,7 @@ export default function App() {
           rows={sorted}
           dow={activeDow}
           date={activeDate}
-          demo={demoOpen ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
+          demo={demoOn ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
         />
       )}
 
@@ -833,45 +846,16 @@ export default function App() {
         </div>
       </div>
 
-      {page === 'kitchen' && (
-      <div className="demo-bar">
-        <button className={`demo-bar-btn${demoMinute !== null ? ' on' : ''}`} onClick={() => setDemoBarOpen(o => !o)}
-          aria-expanded={demoBarOpen}>
-          {demoMinute !== null ? `Demo time ${fmtMin(demoMinute)}` : 'Demo time'} <span className="demo-caret">{demoBarOpen ? '▲' : '▼'}</span>
-        </button>
-        {demoBarOpen && (
-          <div className="demo-bar-panel">
-            <input
-              type="range" min="240" max="1320" step="5"
-              value={now.getHours() * 60 + now.getMinutes()}
-              onChange={e => setDemoMinute(Number(e.target.value))}
-              aria-label="Demo time"
-            />
-            <span className="demo-bar-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
-            <button className="demo-bar-live" onClick={() => setDemoMinute(null)} disabled={demoMinute === null}>
-              Back to live
-            </button>
-          </div>
-        )}
-      </div>
-      )}
-
-
       {page === 'plan' && (
         <div className="plan-subheader">
-          <button
-            className={`day-label-btn${demoOpen ? ' demo-active' : ''}`}
-            onClick={() => setDemoOpen(o => !o)}
-            title="Click to explore model parameters"
-          >
+          <h2 className="day-label">
             Production Plan — {DAYS[activeDow]}
-            {demoOpen && activeDateStr !== isoDate(realNow) && (
+            {activeDateStr !== isoDate(realNow) && (
               <span className="day-label-date">
                 {activeDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
               </span>
             )}
-            <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
-          </button>
+          </h2>
           <div className="sort-bar">
             <span className="sort-label">Sort by</span>
             {[
@@ -892,64 +876,21 @@ export default function App() {
         </div>
       )}
 
-      {page === 'plan' && demoOpen && (
-        <div className="demo-panel">
-          <div className="demo-panel-head">
-            <div className="demo-panel-label">Model parameters — demo mode</div>
-            <button
-              className="demo-reset-btn"
-              onClick={() => setOnHand({})}
-              disabled={!Object.values(onHand).some(v => v > 0)}
-              title="Set on hand back to 0 for every product"
-            >Reset quantities</button>
-          </div>
-          <div className="demo-grid">
-            <label className="demo-field">
-              <span className="demo-field-label">Date</span>
-              <input
-                type="date"
-                className="demo-date"
-                value={demoDate}
-                onChange={e => { if (e.target.value) setDemoDate(e.target.value) }}
-              />
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Temperature</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="-5" max="35" step="1"
-                  value={demoTemp}
-                  onChange={e => setDemoTemp(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{demoTemp}°C</span>
-              </div>
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Precipitation</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="0" max="30" step="1"
-                  value={demoPrecip}
-                  onChange={e => setDemoPrecip(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{demoPrecip}mm</span>
-              </div>
-            </label>
-            <label className="demo-field demo-toggle-field">
-              <span className="demo-field-label">Public holiday</span>
-              <Toggle checked={demoHoliday} onChange={setDemoHoliday} />
-            </label>
-            <label className="demo-field demo-toggle-field">
-              <span className="demo-field-label">School holidays</span>
-              <Toggle checked={demoVacances} onChange={setDemoVacances} />
-            </label>
-          </div>
-          {demandPct !== 0 && (
-            <div className="demo-effect">
-              Demand {demandPct > 0 ? `+${demandPct}%` : `${demandPct}%`} vs baseline
-            </div>
-          )}
-        </div>
+      {(page === 'plan' || page === 'kitchen') && (
+        <DemoControls
+          open={demoPanel}
+          setOpen={setDemoPanel}
+          active={demoClock}
+          date={demoOn ? demoDate : activeDateStr} setDate={demoSet(setDemoDate)}
+          minute={now.getHours() * 60 + now.getMinutes()} setMinute={setDemoMinute}
+          temp={demoTemp} setTemp={demoSet(setDemoTemp)}
+          precip={demoPrecip} setPrecip={demoSet(setDemoPrecip)}
+          holiday={demoHoliday} setHoliday={demoSet(setDemoHoliday)}
+          vacances={demoVacances} setVacances={demoSet(setDemoVacances)}
+          demandPct={demoOn ? demandPct : 0}
+          onOff={handleDemoOff}
+          onResetOnHand={Object.values(onHand).some(v => v > 0) ? () => setOnHand({}) : null}
+        />
       )}
 
       {page === 'plan' && (
