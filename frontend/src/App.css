@@ -1504,7 +1504,8 @@ tbody tr:hover td { background: var(--surface); }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 6px;
+  gap: 5px;
+  padding: 0 5px;
 }
 .k-fill {
   position: absolute;
@@ -1520,6 +1521,9 @@ tbody tr:hover td { background: var(--surface); }
   font-weight: 600;
   color: var(--text);
 }
+.k-window-pic { position: relative; flex: 0 1 auto; min-width: 0; max-width: 62px; max-height: 44px; object-fit: contain; }
+.k-window-qty { position: relative; font-size: 1.1rem; font-weight: 600; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.k-oven.ready .k-window-qty { color: var(--green); }
 .k-oven.free .k-window-text { font-weight: 400; color: var(--text-3); }
 .k-oven.ready .k-window-text { color: var(--green); }
 

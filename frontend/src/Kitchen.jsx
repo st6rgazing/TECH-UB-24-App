@@ -1,5 +1,18 @@
 import { useState } from 'react'
 import { fmtMin } from './stock'
+import baguette from './pastries/baguette.webp'
+import banette from './pastries/banette.webp'
+import croissant from './pastries/croissant.webp'
+import painAuChocolat from './pastries/pain-au-chocolat.webp'
+
+// What each product looks like in an oven window.
+const PICTURES = {
+  'TRADITIONAL BAGUETTE': baguette,
+  'CROISSANT': croissant,
+  'PAIN AU CHOCOLAT': painAuChocolat,
+  'BANETTE': banette,
+  'BAGUETTE': baguette,
+}
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -78,7 +91,14 @@ function OvenItem({ oven, bake, now, next, nowMin, onRename, onRemove, onFinish,
         <div className="k-handle" />
         <div className="k-window">
           <div className="k-fill" style={{ height: `${(state === 'ready' ? 1 : progress) * 100}%` }} />
-          <span className="k-window-text">{bake ? titleCase(bake.name) : 'Free'}</span>
+          {bake ? (
+            <>
+              {PICTURES[bake.name]
+                ? <img className="k-window-pic" src={PICTURES[bake.name]} alt={titleCase(bake.name)} />
+                : <span className="k-window-text">{titleCase(bake.name)}</span>}
+              <span className="k-window-qty">{bake.qty}</span>
+            </>
+          ) : <span className="k-window-text">Free</span>}
         </div>
       </div>
 
