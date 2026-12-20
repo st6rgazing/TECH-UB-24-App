@@ -29,7 +29,7 @@ export default function Landing({ returning }) {
 
         <div className="landing-top">
           <p className="landing-name">MISE</p>
-          <h1>Know what to bake today</h1>
+          <h1><span>Know what </span><span>to bake today</span></h1>
         </div>
         <a className="landing-cta" href="#app">Try now</a>
         <a className="landing-more" href="#how">How it works</a>

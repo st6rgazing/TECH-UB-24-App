@@ -81,14 +81,14 @@ body {
 }
 
 .landing-hero h1 {
-  max-width: 10ch;
   font-family: 'EB Garamond', Georgia, serif;
-  font-size: clamp(3rem, 6.4vw, 5.5rem);
+  font-size: clamp(2.75rem, 5.2vw, 4.5rem);
   font-weight: 500;
   letter-spacing: -0.025em;
-  line-height: 0.98;
+  line-height: 1.02;
   color: var(--deep);
 }
+.landing-hero h1 span { display: block; }   /* one line each, so they can arrive in turn */
 
 .landing-cta {
   position: relative;
@@ -129,15 +129,31 @@ body {
 .pastry-berry      { width: min(16vw, 26vh); right: 13%;  top: 41%; }
 .pastry-chocolate  { width: min(22vw, 35vh); right: 4%;   bottom: 5%; }
 
+/* How far each one moves aside. */
+.pastry-croissant, .pastry-loaf     { --part: -26vw; }
+.pastry-strawberry                  { --part: -14vw; }
+.pastry-baguette, .pastry-chocolate { --part: 26vw; }
+.pastry-berry                       { --part: 14vw; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .pastry { animation: pastry-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
-  .pastry-baguette   { animation-delay: 0.07s; }
-  .pastry-strawberry { animation-delay: 0.14s; }
-  .pastry-berry      { animation-delay: 0.21s; }
-  .pastry-loaf       { animation-delay: 0.28s; }
-  .pastry-chocolate  { animation-delay: 0.35s; }
-  .returning .pastry { animation-name: none; }
-  @keyframes pastry-in { from { opacity: 0; transform: scale(0.6); } }
+  /* The first screen arrives in reading order: the name, the headline a line
+     at a time, the button, and the pastries from the sides. */
+  .landing-name, .landing-hero h1 span, .landing-hero .landing-cta, .landing-more {
+    animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .landing-hero h1 span              { animation-delay: 0.15s; }
+  .landing-hero h1 span:nth-child(2) { animation-delay: 0.27s; }
+  .landing-hero .landing-cta         { animation-delay: 0.42s; }
+  .landing-more                      { animation-delay: 0.9s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+
+  .pastry { animation: pastry-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s backwards; }
+  .pastry-strawberry, .pastry-berry { animation-delay: 0.6s; }
+  .pastry-loaf, .pastry-chocolate   { animation-delay: 0.7s; }
+  @keyframes pastry-in { from { opacity: 0; transform: translateX(calc(var(--part) / 3)); } }
+
+  /* Back from the app, the view transition brings the page in instead. */
+  .returning :is(.landing-name, h1 span, .landing-cta, .landing-more, .pastry) { animation-name: none; }
 }
 
 /* ── Landing page: scrolling ────────────────────────────────────────────── */
@@ -150,15 +166,13 @@ body {
      scroll timelines keep them still. */
   @supports (animation-timeline: scroll()) {
     .pastry {
-      animation: pastry-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards, pastry-part linear both;
+      animation: pastry-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s backwards, pastry-part linear both;
       animation-timeline: auto, scroll(root);
       animation-range: normal, 0 90vh;
     }
     .returning .pastry { animation-name: none, pastry-part; }
-    .pastry-croissant, .pastry-loaf       { --part: -26vw; }
-    .pastry-strawberry                    { --part: -14vw; }
-    .pastry-baguette, .pastry-chocolate   { --part: 26vw; }
-    .pastry-berry                         { --part: 14vw; }
+    .pastry-strawberry, .pastry-berry { animation-delay: 0.6s, 0s; }
+    .pastry-loaf, .pastry-chocolate   { animation-delay: 0.7s, 0s; }
     @keyframes pastry-part { to { translate: var(--part) 0; } }
 
     /* The sections below ease up into place as they come into view. */
@@ -259,7 +273,6 @@ body {
 .landing-note { margin-top: 28px; font-size: 1.05rem; color: var(--deep); }
 
 @media (max-width: 700px) {
-  .landing-hero h1 { font-size: 3rem; }
   .pastry-croissant  { width: 36vw; left: -5%;  top: 9%; }
   .pastry-baguette   { width: 46vw; right: -13%; top: 8%; }
   .pastry-strawberry { width: 31vw; left: 8%;   top: auto; bottom: 27%; }
