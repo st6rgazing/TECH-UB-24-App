@@ -1,5 +1,18 @@
 import { useState } from 'react'
 import { fmtMin } from './stock'
+import baguette from './pastries/baguette.webp'
+import banette from './pastries/banette.webp'
+import croissant from './pastries/croissant.webp'
+import painAuChocolat from './pastries/pain-au-chocolat.webp'
+
+// What each product looks like in an oven window.
+const PICTURES = {
+  'TRADITIONAL BAGUETTE': baguette,
+  'CROISSANT': croissant,
+  'PAIN AU CHOCOLAT': painAuChocolat,
+  'BANETTE': banette,
+  'BAGUETTE': baguette,
+}
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -54,8 +67,8 @@ export function scheduleBatches(rows, ovens, busy, closeMin) {
   })
 }
 
-// An oven drawn as an icon that carries its state: the display shows the minutes
-// left, the window shows what's inside and fills up as it bakes.
+// An oven that carries its state: the display shows the minutes left, the handle
+// fills up as it bakes, and the window glows around what's inside.
 function OvenItem({ oven, bake, now, next, nowMin, onRename, onRemove, onFinish, onPutIn }) {
   const [name, setName] = useState(oven.name)
   const state = !bake ? 'free' : bake.ready <= now ? 'ready' : 'baking'
@@ -75,10 +88,16 @@ function OvenItem({ oven, bake, now, next, nowMin, onRename, onRemove, onFinish,
           <span className="k-knob" /><span className="k-knob" />
           <span className="k-display">{state === 'baking' ? (left < 60 ? `${left} min` : `${Math.floor(left / 60)}h ${String(left % 60).padStart(2, '0')}`) : state === 'ready' ? 'Ready' : ''}</span>
         </div>
-        <div className="k-handle" />
+        <div className="k-handle"><div className="k-fill" style={{ width: `${(state === 'ready' ? 1 : progress) * 100}%` }} /></div>
         <div className="k-window">
-          <div className="k-fill" style={{ height: `${(state === 'ready' ? 1 : progress) * 100}%` }} />
-          <span className="k-window-text">{bake ? titleCase(bake.name) : 'Free'}</span>
+          {bake ? (
+            <>
+              {PICTURES[bake.name]
+                ? <img className="k-window-pic" src={PICTURES[bake.name]} alt={titleCase(bake.name)} />
+                : <span className="k-window-text">{titleCase(bake.name)}</span>}
+              <span className="k-window-qty">{bake.qty}</span>
+            </>
+          ) : <span className="k-window-text">Free</span>}
         </div>
       </div>
 

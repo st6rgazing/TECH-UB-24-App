@@ -2,6 +2,23 @@
 // stock on hand into run-out time, start time, units to bake and a batch
 // schedule. Knows nothing about the forecast model; it only takes its number.
 
+// Starting points, until the baker changes them.
+export const DEFAULT_BATCH_MINS = {
+  'TRADITIONAL BAGUETTE': 120,
+  'CROISSANT':             90,
+  'PAIN AU CHOCOLAT':      90,
+  'BANETTE':               120,
+  'BAGUETTE':              120,
+}
+
+export const DEFAULT_BATCH_SIZES = {
+  'TRADITIONAL BAGUETTE': 12,
+  'CROISSANT':             12,
+  'PAIN AU CHOCOLAT':      12,
+  'BANETTE':               12,
+  'BAGUETTE':              12,
+}
+
 // Which curve a weekday (0 = Monday … 6 = Sunday) uses.
 export function dayKind(curves, dow) {
   for (const [kind, dows] of Object.entries(curves.day_kinds)) {

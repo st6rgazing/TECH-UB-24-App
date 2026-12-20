@@ -100,7 +100,7 @@ def main() -> None:
     products, fitted = [], {}
     for name in fit.TOP_PRODUCTS:
         rows = frame[frame["article"] == name]
-        train, _ = fit.chronological_split(rows)
+        train, _ = fit.random_week_split(rows)
         model = fit.fit_model(train)
         booster = model.get_booster()
         learner = json.loads(bytes(booster.save_raw(raw_format="json")))["learner"]
@@ -156,7 +156,7 @@ def main() -> None:
     print(f"Model repo commit {commit[:7]}  |  xgboost {xgboost.__version__}  |  weather {fit.WEATHER_PATH.name}\n")
     print(f"{'Product':<22} {'trees':>5} {'rows':>5} {'wrong leaves':>13} {'max diff (units)':>17}")
     ok = True
-    calendar = [f for f in fit.FEATURES if f not in ("temp_c", "precip_mm", "lag_7", "rolling_4w")]
+    calendar = [f for f in fit.FEATURES if f not in ("temp_c", "precip_mm", "lag_7", "rolling_4w", "wow_change")]
     for app_product in app_model["products"]:
         name = app_product["name"]
         model, rows, n_trees = fitted[name]
@@ -181,13 +181,16 @@ def main() -> None:
             for f in calendar:
                 assert built[f] == values[fit.FEATURES.index(f)], f"{f} differs on {day}"
 
-        # The app's two sales-history features must equal pandas' on the same rows.
+        # The app's three sales-history features must equal pandas' on the same rows.
         sales = daily[daily["article"] == name].sort_values("date").reset_index(drop=True)
         rolling = sales["qty"].rolling(28).mean()
+        weekly = sales["qty"].rolling(7).sum()
+        wow = weekly / weekly.shift(7) - 1
         for dow in range(7):
             i = sales.index[sales["date"].dt.day_of_week == dow][-1]
-            lag_7, rolling_4w = app_product["lags"][dow]
+            lag_7, rolling_4w, wow_change = app_product["lags"][dow]
             assert lag_7 == sales["qty"].iloc[i] and abs(rolling_4w - rolling.iloc[i]) < 1e-9, f"lags differ for weekday {dow}"
+            assert abs(wow_change - wow.iloc[i]) < 1e-9, f"wow_change differs for weekday {dow}"
 
         print(f"{name:<22} {n_trees:>5} {len(X):>5} {wrong_leaves:>13} {max_diff:>17.6f}")
         ok = ok and wrong_leaves == 0 and max_diff < MAX_DIFF

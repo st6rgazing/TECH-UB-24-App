@@ -1,25 +1,11 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
-import { planProduct, dayKind, fmtMin } from './stock'
+import { planProduct, dayKind, fmtMin, DEFAULT_BATCH_MINS, DEFAULT_BATCH_SIZES } from './stock'
+import DemoControls from './DemoControls'
+import Toggle from './Toggle'
 import { KitchenTab, KitchenPrintSheet, scheduleBatches, minuteOfDay } from './Kitchen'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-
-const DEFAULT_BATCH_MINS = {
-  'TRADITIONAL BAGUETTE': 120,
-  'CROISSANT':             90,
-  'PAIN AU CHOCOLAT':      90,
-  'BANETTE':               120,
-  'BAGUETTE':              120,
-}
-
-const DEFAULT_BATCH_SIZES = {
-  'TRADITIONAL BAGUETTE': 12,
-  'CROISSANT':             12,
-  'PAIN AU CHOCOLAT':      12,
-  'BANETTE':               12,
-  'BAGUETTE':              12,
-}
 
 function fmt(h, m) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
@@ -41,15 +27,6 @@ function fmtBatch(mins) {
   const m = mins % 60
   if (h === 0) return `${m}m`
   return m === 0 ? `${h}h` : `${h}h ${m}m`
-}
-
-function Toggle({ checked, onChange }) {
-  return (
-    <label className="toggle">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-      <span className="toggle-slider" />
-    </label>
-  )
 }
 
 function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSizes, onClose, focusName }) {
@@ -282,7 +259,7 @@ function whyInputs(exp, e, date) {
     school:  [is_vacances ? 'School holidays' : 'No school holidays'],
     temp:    [`${temp_c} °C`],
     rain:    [precip_mm > 0 ? `${precip_mm} mm rain` : 'No rain'],
-    sales:   ['Recent sales', `last ${DAYS[dow].slice(0, 3)} ${e.sales_inputs.lag_7} · 4-week avg ${Math.round(e.sales_inputs.rolling_4w)}`],
+    sales:   ['Recent sales', `${signed(e.sales_inputs.wow_change * 100)}% on the week before`],
   }
   return Object.entries(e.effects)
     .filter(([, effect]) => Math.round(effect) !== 0)
@@ -344,7 +321,23 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
   )
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showWhy }) {
+// The next free id in a list of { id } rows.
+function nextId(rows) {
+  return rows.reduce((max, r) => Math.max(max, r.id ?? 0), 0) + 1
+}
+
+// Saved rows from before ids were unique: a missing or repeated id gets a new one.
+function withUniqueIds(rows) {
+  const seen = new Set()
+  let next = nextId(rows)
+  return rows.map(r => {
+    const id = r.id == null || seen.has(r.id) ? next++ : r.id
+    seen.add(id)
+    return { ...r, id }
+  })
+}
+
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
   const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
@@ -403,10 +396,18 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
           {flash ? (
             <span className="made-batch-btn flash">+{flash} on hand</span>
           ) : myBake ? (
-            <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
-              title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
-              Finish batch · {myOven?.name ?? 'oven'}
-            </button>
+            <div className="start-batch">
+              <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
+                title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
+                Finish batch · {myOven?.name ?? 'oven'}
+              </button>
+              {showInOven && (
+                <div className="sold-today">
+                  <span className="on-hand-label">in oven</span>
+                  <span className="sold-today-val">{inOven}</span>
+                </div>
+              )}
+            </div>
           ) : bakes ? (
             <div className="start-batch">
               <button className={`made-batch-btn${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
@@ -473,12 +474,6 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                   <span className="sold-today-val">{plan.sold}</span>
                 </div>
               )}
-              {inOven > 0 && (
-                <div className="sold-today">
-                  <span className="on-hand-label">in oven</span>
-                  <span className="sold-today-val">{inOven}</span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -539,16 +534,19 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
 }
 
 export default function App() {
-  const [page, setPage] = useState('plan')
+  const [page, setPageOnly] = useState('plan')
+  // Each tab opens at its top, not wherever the last one was scrolled to.
+  const setPage = key => { setPageOnly(key); window.scrollTo({ top: 0, behavior: 'instant' }) }
   const [forecast, setForecast] = useState(null)
   const [sortBy, setSortBy] = useState('start')
   const [adjustments, setAdjustments] = useState({})
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
-  // Display options kept across visits: "sold today" under on hand (off), the "?" forecast breakdown (on).
+  // Display options kept across visits: "sold today" under on hand (off), "in oven"
+  // under Finish batch (on), the "?" forecast breakdown (on).
   const [display, setDisplay] = useState(() => {
-    const d = { soldToday: false, why: true }
+    const d = { soldToday: false, inOven: true, why: true }
     try { return { ...d, ...JSON.parse(localStorage.getItem('mise-display') || '{}') } } catch { return d }
   })
   const setDisplayOpt = (key, value) => setDisplay(d => ({ ...d, [key]: value }))
@@ -559,37 +557,49 @@ export default function App() {
   })
   const [sampleRows, setSampleRows] = useState(null)
   const [localSales, setLocalSales] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('mise-sales') || '[]') } catch { return [] }
+    try { return withUniqueIds(JSON.parse(localStorage.getItem('mise-sales') || '[]')) } catch { return [] }
   })
   const [ovens, setOvens] = useState(() => {
     try { return JSON.parse(localStorage.getItem('mise-ovens')) || [{ id: 1, name: 'Oven 1' }] } catch { return [{ id: 1, name: 'Oven 1' }] }
   })
   const [pickingFor, setPickingFor] = useState(null)   // product whose oven choices are showing
   const [bakes, setBakes] = useState(() => {   // batches in an oven now: { id, ovenId, name, qty, start, ready } (ms)
-    try { return JSON.parse(localStorage.getItem('mise-bakes') || '[]') } catch { return [] }
+    try { return withUniqueIds(JSON.parse(localStorage.getItem('mise-bakes') || '[]')) } catch { return [] }
   })
   const [curves, setCurves] = useState(null)
   const [, setClockTick] = useState(0)   // re-plan each minute: sales are compared with the curve up to now
 
   // Demo mode
-  const [demoOpen, setDemoOpen] = useState(false)
+  const [demoPanel, setDemoPanel] = useState(false)   // the controls are showing
+  const [demoOn, setDemoOn] = useState(false)         // they set the day and the model's inputs
   const [demoDate, setDemoDate] = useState(() => isoDate(new Date()))   // YYYY-MM-DD
   const [demoTemp, setDemoTemp] = useState(12)
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
   const [demoMinute, setDemoMinute] = useState(null)       // demo time of day; null = the real time
-  const [demoBarOpen, setDemoBarOpen] = useState(false)
 
   const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
   const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
 
+  // Changing any model input turns demo mode on.
+  const demoSet = set => value => { set(value); setDemoOn(true) }
+  function handleDemoOff() {
+    setDemoOn(false)
+    setDemoDate(isoDate(new Date()))
+    setDemoTemp(12)
+    setDemoPrecip(0)
+    setDemoHoliday(false)
+    setDemoVacances(false)
+    setDemoMinute(null)
+  }
+
   // The day being planned: today, or in demo mode the date picked.
-  const activeDate = demoOpen ? parseIsoDate(demoDate) : new Date()
+  const activeDate = demoOn ? parseIsoDate(demoDate) : new Date()
   const activeDateStr = isoDate(activeDate)
   const activeDow = (activeDate.getDay() + 6) % 7
   // The model's inputs, as sent to /api/predict and /api/explain.
-  const modelBody = JSON.stringify(demoOpen ? {
+  const modelBody = JSON.stringify(demoOn ? {
     date: activeDateStr,
     temp_c: demoTemp,
     precip_mm: demoPrecip,
@@ -631,7 +641,7 @@ export default function App() {
   }, [activeDateStr])
 
   // Forecast from the v2 model (on-hand is persisted separately, so it is not reset).
-  // Demo closed: the day at the model's default weather. Demo open: the controls are the inputs.
+  // Demo off: the day at the model's default weather. Demo on: the controls are the inputs.
   useEffect(() => {
     let stale = false
     fetch('/api/predict', {
@@ -668,7 +678,7 @@ export default function App() {
 
   function handleStartBatch(name, qty, ovenId, batchMins) {
     const start = now.getTime()   // the demo clock in demo mode
-    setBakes(b => [...b, { id: start, ovenId, name, qty, start, ready: start + batchMins * 60_000 }])
+    setBakes(b => [...b, { id: nextId(b), ovenId, name, qty, start, ready: start + batchMins * 60_000 }])
   }
 
   // Change what's in an oven. A different product bakes for its own batch time.
@@ -686,7 +696,7 @@ export default function App() {
 
   function handleAddOven() {
     setOvens(o => {
-      const id = Math.max(0, ...o.map(x => x.id)) + 1
+      const id = nextId(o)
       return [...o, { id, name: `Oven ${id}` }]
     })
   }
@@ -698,6 +708,7 @@ export default function App() {
     const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`
     setOnHand(h => ({ ...h, [name]: Math.max(0, (h[name] || 0) - 1) }))
     setLocalSales(s => [...s, {
+      id: nextId(s),
       date: dateStr, time: timeStr, article: name,
       quantity: 1, unit_price: `€${price.toFixed(2)}`,
       line_total_eur: price.toFixed(2),
@@ -711,9 +722,9 @@ export default function App() {
   // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
-  // The clock: the real time, or the demo time picked in the top bar (on the demo date, if one is picked).
+  // The clock: the real time, or the demo time picked (on the demo date, if one is picked).
   const realNow = new Date()
-  const demoClock = demoOpen || demoMinute !== null
+  const demoClock = demoOn || demoMinute !== null
   const now = demoClock ? new Date(activeDate) : realNow
   if (demoClock) {
     const m = demoMinute ?? realNow.getHours() * 60 + realNow.getMinutes()
@@ -788,8 +799,11 @@ export default function App() {
     lastLayout.current = layout
   })
 
-  // Products with nothing left to bake always go to the bottom, whatever the sort.
+  // Whatever the sort, products in an oven now stay at the top, and the rest
+  // with nothing left to bake go to the bottom.
   const sorted = [...rows].sort((a, b) => {
+    const baking = (b.inOven > 0) - (a.inOven > 0)
+    if (baking) return baking
     const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
     if (covered) return covered
     if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
@@ -804,7 +818,7 @@ export default function App() {
           rows={sorted}
           dow={activeDow}
           date={activeDate}
-          demo={demoOpen ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
+          demo={demoOn ? { temp: demoTemp, precip: demoPrecip, holiday: demoHoliday, vacances: demoVacances } : null}
         />
       )}
 
@@ -838,45 +852,16 @@ export default function App() {
         </div>
       </div>
 
-      {page === 'kitchen' && (
-      <div className="demo-bar">
-        <button className={`demo-bar-btn${demoMinute !== null ? ' on' : ''}`} onClick={() => setDemoBarOpen(o => !o)}
-          aria-expanded={demoBarOpen}>
-          {demoMinute !== null ? `Demo time ${fmtMin(demoMinute)}` : 'Demo time'} <span className="demo-caret">{demoBarOpen ? '▲' : '▼'}</span>
-        </button>
-        {demoBarOpen && (
-          <div className="demo-bar-panel">
-            <input
-              type="range" min="240" max="1320" step="5"
-              value={now.getHours() * 60 + now.getMinutes()}
-              onChange={e => setDemoMinute(Number(e.target.value))}
-              aria-label="Demo time"
-            />
-            <span className="demo-bar-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
-            <button className="demo-bar-live" onClick={() => setDemoMinute(null)} disabled={demoMinute === null}>
-              Back to live
-            </button>
-          </div>
-        )}
-      </div>
-      )}
-
-
       {page === 'plan' && (
         <div className="plan-subheader">
-          <button
-            className={`day-label-btn${demoOpen ? ' demo-active' : ''}`}
-            onClick={() => setDemoOpen(o => !o)}
-            title="Click to explore model parameters"
-          >
+          <h2 className="day-label">
             Production Plan — {DAYS[activeDow]}
-            {demoOpen && activeDateStr !== isoDate(realNow) && (
+            {activeDateStr !== isoDate(realNow) && (
               <span className="day-label-date">
                 {activeDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
               </span>
             )}
-            <span className="demo-caret">{demoOpen ? '▲' : '▼'}</span>
-          </button>
+          </h2>
           <div className="sort-bar">
             <span className="sort-label">Sort by</span>
             {[
@@ -897,75 +882,21 @@ export default function App() {
         </div>
       )}
 
-      {page === 'plan' && demoOpen && (
-        <div className="demo-panel">
-          <div className="demo-panel-head">
-            <div className="demo-panel-label">Model parameters — demo mode</div>
-            <button
-              className="demo-reset-btn"
-              onClick={() => setOnHand({})}
-              disabled={!Object.values(onHand).some(v => v > 0)}
-              title="Set on hand back to 0 for every product"
-            >Reset quantities</button>
-          </div>
-          <div className="demo-grid">
-            <label className="demo-field">
-              <span className="demo-field-label">Date</span>
-              <input
-                type="date"
-                className="demo-date"
-                value={demoDate}
-                onChange={e => { if (e.target.value) setDemoDate(e.target.value) }}
-              />
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Time</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="240" max="1320" step="5"
-                  value={now.getHours() * 60 + now.getMinutes()}
-                  onChange={e => setDemoMinute(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{fmtMin(now.getHours() * 60 + now.getMinutes())}</span>
-              </div>
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Temperature</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="-5" max="35" step="1"
-                  value={demoTemp}
-                  onChange={e => setDemoTemp(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{demoTemp}°C</span>
-              </div>
-            </label>
-            <label className="demo-field">
-              <span className="demo-field-label">Precipitation</span>
-              <div className="demo-slider-row">
-                <input
-                  type="range" min="0" max="30" step="1"
-                  value={demoPrecip}
-                  onChange={e => setDemoPrecip(Number(e.target.value))}
-                />
-                <span className="demo-slider-val">{demoPrecip}mm</span>
-              </div>
-            </label>
-            <label className="demo-field demo-toggle-field">
-              <span className="demo-field-label">Public holiday</span>
-              <Toggle checked={demoHoliday} onChange={setDemoHoliday} />
-            </label>
-            <label className="demo-field demo-toggle-field">
-              <span className="demo-field-label">School holidays</span>
-              <Toggle checked={demoVacances} onChange={setDemoVacances} />
-            </label>
-          </div>
-          {demandPct !== 0 && (
-            <div className="demo-effect">
-              Demand {demandPct > 0 ? `+${demandPct}%` : `${demandPct}%`} vs baseline
-            </div>
-          )}
-        </div>
+      {(page === 'plan' || page === 'kitchen') && (
+        <DemoControls
+          open={demoPanel}
+          setOpen={setDemoPanel}
+          active={demoClock}
+          date={demoOn ? demoDate : activeDateStr} setDate={demoSet(setDemoDate)}
+          minute={now.getHours() * 60 + now.getMinutes()} setMinute={page === 'kitchen' ? setDemoMinute : null}
+          temp={demoTemp} setTemp={demoSet(setDemoTemp)}
+          precip={demoPrecip} setPrecip={demoSet(setDemoPrecip)}
+          holiday={demoHoliday} setHoliday={demoSet(setDemoHoliday)}
+          vacances={demoVacances} setVacances={demoSet(setDemoVacances)}
+          demandPct={demoOn ? demandPct : 0}
+          onOff={handleDemoOff}
+          onResetOnHand={Object.values(onHand).some(v => v > 0) ? () => setOnHand({}) : null}
+        />
       )}
 
       {page === 'plan' && (
@@ -983,6 +914,7 @@ export default function App() {
                 onEditBatch={() => { setBatchModalFocus(r.name); setShowBatchModal(true) }}
                 showBatchCounts={showBatchCounts}
                 showSoldToday={display.soldToday}
+                showInOven={display.inOven}
                 showWhy={display.why}
                 batchSize={r.batchSize}
                 onHand={r.onHand}
@@ -1111,6 +1043,13 @@ export default function App() {
                 <p className="settings-row-hint">Display how many of each product have sold today, under on hand</p>
               </div>
               <Toggle checked={display.soldToday} onChange={v => setDisplayOpt('soldToday', v)} />
+            </div>
+            <div className="settings-row">
+              <div>
+                <span className="settings-row-name">Show in oven</span>
+                <p className="settings-row-hint">Display how many of each product are in the oven, under Finish batch</p>
+              </div>
+              <Toggle checked={display.inOven} onChange={v => setDisplayOpt('inOven', v)} />
             </div>
             <div className="settings-row">
               <div>
