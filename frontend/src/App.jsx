@@ -1,25 +1,9 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
-import { planProduct, dayKind, fmtMin } from './stock'
+import { planProduct, dayKind, fmtMin, DEFAULT_BATCH_MINS, DEFAULT_BATCH_SIZES } from './stock'
 import { KitchenTab, KitchenPrintSheet, scheduleBatches, minuteOfDay } from './Kitchen'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-
-const DEFAULT_BATCH_MINS = {
-  'TRADITIONAL BAGUETTE': 120,
-  'CROISSANT':             90,
-  'PAIN AU CHOCOLAT':      90,
-  'BANETTE':               120,
-  'BAGUETTE':              120,
-}
-
-const DEFAULT_BATCH_SIZES = {
-  'TRADITIONAL BAGUETTE': 12,
-  'CROISSANT':             12,
-  'PAIN AU CHOCOLAT':      12,
-  'BANETTE':               12,
-  'BAGUETTE':              12,
-}
 
 function fmt(h, m) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
