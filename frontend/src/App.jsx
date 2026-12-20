@@ -852,6 +852,18 @@ export default function App() {
         </div>
       </div>
 
+      {page === 'kitchen' && (
+        <div className="k-time">
+          <label>
+            <span>Time</span>
+            <input type="range" min="240" max="1320" step="5" value={minuteOfDay(now)}
+              onChange={e => setDemoMinute(Number(e.target.value))} />
+          </label>
+          <span className="k-time-val">{fmtMin(minuteOfDay(now))}</span>
+          <button className="demo-link" onClick={() => setDemoMinute(null)} disabled={demoMinute === null}>Back to live</button>
+        </div>
+      )}
+
       {page === 'plan' && (
         <div className="plan-subheader">
           <h2 className="day-label">
@@ -888,7 +900,6 @@ export default function App() {
           setOpen={setDemoPanel}
           active={demoClock}
           date={demoOn ? demoDate : activeDateStr} setDate={demoSet(setDemoDate)}
-          minute={now.getHours() * 60 + now.getMinutes()} setMinute={page === 'kitchen' ? setDemoMinute : null}
           temp={demoTemp} setTemp={demoSet(setDemoTemp)}
           precip={demoPrecip} setPrecip={demoSet(setDemoPrecip)}
           holiday={demoHoliday} setHoliday={demoSet(setDemoHoliday)}
