@@ -173,7 +173,7 @@ body {
 
 /* ── Landing page ⇄ app ─────────────────────────────────────────────────────
    main.jsx swaps the two in a view transition. The pastries leave to the sides,
-   MISE travels to its place in the app's header, and the pages cross-fade. */
+   MISE travels to its place in the app's header, and one page gives way to the other. */
 
 .landing-name, .app-nav h1 { view-transition-name: mise; }
 .pastry { view-transition-class: pastry-left; }
@@ -190,11 +190,16 @@ body {
   animation-duration: 0.6s;
   animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1);
 }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.4s; }
-::view-transition-old(.pastry-left)  { animation: leave-left 0.5s cubic-bezier(0.5, 0, 0.75, 0) both; }
-::view-transition-old(.pastry-right) { animation: leave-right 0.5s cubic-bezier(0.5, 0, 0.75, 0) both; }
-::view-transition-new(.pastry-left)  { animation: leave-left 0.6s cubic-bezier(0.75, 0, 0.5, 1) reverse both; }
-::view-transition-new(.pastry-right) { animation: leave-right 0.6s cubic-bezier(0.75, 0, 0.5, 1) reverse both; }
+/* One page clears before the other appears, so their text never overlaps. */
+::view-transition { background: var(--bg); }
+::view-transition-old(root) { animation: page-out 0.18s ease-out both; }
+::view-transition-new(root) { animation: page-in 0.35s ease-out 0.2s both; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in  { from { opacity: 0; } }
+::view-transition-old(.pastry-left)  { animation: leave-left 0.42s cubic-bezier(0.45, 0, 0.8, 0.6) both; }
+::view-transition-old(.pastry-right) { animation: leave-right 0.42s cubic-bezier(0.45, 0, 0.8, 0.6) both; }
+::view-transition-new(.pastry-left)  { animation: leave-left 0.6s cubic-bezier(0.8, 0, 0.6, 1) reverse both; }
+::view-transition-new(.pastry-right) { animation: leave-right 0.6s cubic-bezier(0.8, 0, 0.6, 1) reverse both; }
 @keyframes leave-left  { to { translate: -50vw 0; } }
 @keyframes leave-right { to { translate: 50vw 0; } }
 
