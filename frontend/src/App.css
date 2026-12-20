@@ -263,6 +263,28 @@ body {
 .landing-example dl { display: flex; justify-content: space-between; gap: 16px; margin: 18px 0; }
 .landing-example dt { font-size: 1rem; color: var(--text-2); }
 .landing-example dd { font-size: 2.1rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--deep); }
+.landing-example dt, .landing-example dd { min-width: 3.2ch; }
+.glance-days { display: flex; justify-content: space-between; margin: 18px -8px 0; }
+.glance-days button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text-2);
+  cursor: pointer;
+  text-decoration: underline 2px transparent;
+  text-underline-offset: 8px;
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+.glance-days button:hover { color: var(--deep); }
+.glance-days button[aria-pressed="true"] { color: var(--deep); font-weight: 600; text-decoration-color: var(--deep); }
+.glance-days button:focus-visible { outline: 2px solid var(--deep); outline-offset: -2px; border-radius: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-example dd { animation: number-in 0.3s ease-out; }
+  @keyframes number-in { from { opacity: 0; transform: translateY(6px); } }
+}
 .landing-example figcaption { font-size: 0.95rem; color: var(--text-2); }
 
 .landing-end { background: var(--sky); text-align: center; }

@@ -6,6 +6,7 @@ import loaf from './pastries/loaf.webp'
 import tartBerry from './pastries/tart-berry.webp'
 import tartBlueberry from './pastries/tart-blueberry.webp'
 import tartStrawberry from './pastries/tart-strawberry.webp'
+import Glance from './Glance'
 
 // Around the first screen; App.css places each one. Decorative, so alt is empty.
 const AROUND = { croissant, baguette, strawberry: tartStrawberry, berry: tartBerry, loaf, chocolate: croissantChocolate }
@@ -49,16 +50,7 @@ export default function Landing({ returning }) {
 
       <section className="landing-section">
         <h2>Your morning at a glance</h2>
-        <figure className="landing-example">
-          <img className="landing-example-pastry" src={baguette} alt="" />
-          <div className="landing-example-name">Traditional Baguette</div>
-          <dl>
-            <div><dt>To bake</dt><dd>232</dd></div>
-            <div><dt>On hand</dt><dd>0</dd></div>
-            <div><dt>Start</dt><dd>05:34</dd></div>
-          </dl>
-          <figcaption>Example from a Sunday plan</figcaption>
-        </figure>
+        <Glance />
       </section>
 
       <section className="landing-section landing-end">
