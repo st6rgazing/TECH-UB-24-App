@@ -574,6 +574,7 @@ export default function App() {
   const [demoPrecip, setDemoPrecip] = useState(0)
   const [demoHoliday, setDemoHoliday] = useState(false)
   const [demoVacances, setDemoVacances] = useState(false)
+  const [demoMinute, setDemoMinute] = useState(null)       // demo time of day; null = the real time
 
   const [explainFor, setExplainFor] = useState(null)     // product whose "?" is open
   const [explanation, setExplanation] = useState(null)   // { body, data } from /api/explain
@@ -587,6 +588,7 @@ export default function App() {
     setDemoPrecip(0)
     setDemoHoliday(false)
     setDemoVacances(false)
+    setDemoMinute(null)
   }
 
   // The day being planned: today, or in demo mode the date picked.
@@ -717,10 +719,14 @@ export default function App() {
   // Plan each product for the whole day, opening to close, whatever the time now.
   const kind = curves ? dayKind(curves, activeDow) : null
 
-  // The clock: the real time, on the demo date if one is picked.
+  // The clock: the real time, or the demo time picked (on the demo date, if one is picked).
   const realNow = new Date()
-  const now = demoOn ? new Date(activeDate) : realNow
-  if (demoOn) now.setHours(realNow.getHours(), realNow.getMinutes(), 0, 0)
+  const demoClock = demoOn || demoMinute !== null
+  const now = demoClock ? new Date(activeDate) : realNow
+  if (demoClock) {
+    const m = demoMinute ?? realNow.getHours() * 60 + realNow.getMinutes()
+    now.setHours(Math.floor(m / 60), m % 60, 0, 0)
+  }
   const planningToday = activeDateStr === isoDate(now)
   // Sales recorded today count against today's plan only.
   const soldToday = {}
@@ -877,8 +883,9 @@ export default function App() {
         <DemoControls
           open={demoPanel}
           setOpen={setDemoPanel}
-          active={demoOn}
+          active={demoClock}
           date={demoOn ? demoDate : activeDateStr} setDate={demoSet(setDemoDate)}
+          minute={now.getHours() * 60 + now.getMinutes()} setMinute={page === 'kitchen' ? setDemoMinute : null}
           temp={demoTemp} setTemp={demoSet(setDemoTemp)}
           precip={demoPrecip} setPrecip={demoSet(setDemoPrecip)}
           holiday={demoHoliday} setHoliday={demoSet(setDemoHoliday)}
