@@ -136,9 +136,9 @@ def explain_route():
     result["given"] = {k: body.get(k) is not None for k in ("temp_c", "precip_mm", "is_jour_ferie", "is_vacances")}
     result["school_holidays_through"] = max(end for _, end in MODEL["school_holidays"])
     for p in MODEL["products"]:
-        lag_7, rolling_4w = p["lags"][day.weekday()]
+        lag_7, rolling_4w, wow_change = p["lags"][day.weekday()]
         out = next(e for e in result["products"] if e["name"] == p["name"])
-        out["sales_inputs"] = {"lag_7": lag_7, "rolling_4w": round(rolling_4w, 1)}
+        out["sales_inputs"] = {"lag_7": lag_7, "rolling_4w": round(rolling_4w, 1), "wow_change": round(wow_change, 3)}
     return jsonify(result)
 
 

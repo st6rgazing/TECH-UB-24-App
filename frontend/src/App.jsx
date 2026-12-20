@@ -282,7 +282,7 @@ function whyInputs(exp, e, date) {
     school:  [is_vacances ? 'School holidays' : 'No school holidays'],
     temp:    [`${temp_c} °C`],
     rain:    [precip_mm > 0 ? `${precip_mm} mm rain` : 'No rain'],
-    sales:   ['Recent sales', `last ${DAYS[dow].slice(0, 3)} ${e.sales_inputs.lag_7} · 4-week avg ${Math.round(e.sales_inputs.rolling_4w)}`],
+    sales:   ['Recent sales', `${signed(e.sales_inputs.wow_change * 100)}% on the week before`],
   }
   return Object.entries(e.effects)
     .filter(([, effect]) => Math.round(effect) !== 0)

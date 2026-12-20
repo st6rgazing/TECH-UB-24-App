@@ -29,17 +29,20 @@ def f32(x: float) -> float:
     return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
-def lag_features(history: dict, dow: int) -> tuple[float, float]:
-    """lag_7 and rolling_4w for a forecast on weekday `dow` (0 = Monday).
+def lag_features(history: dict, dow: int) -> tuple[float, float, float]:
+    """lag_7, rolling_4w and wow_change for a forecast on weekday `dow` (0 = Monday).
 
     lag_7 is the units sold on the most recent day in the sales window with
     that weekday. rolling_4w is the mean of the 28 days with sales ending on
-    that day. Rows are days with sales, as the model counts them.
+    that day. wow_change is the change from the 7 days before to the 7 days
+    ending on that day, as a fraction. Rows are days with sales, as the model
+    counts them.
     """
     dates, qty = history["dates"], history["qty"]
     i = max(j for j, d in enumerate(dates) if date.fromisoformat(d).weekday() == dow)
     window = qty[i - 27 : i + 1]
-    return float(qty[i]), sum(window) / len(window)
+    wow_change = sum(qty[i - 6 : i + 1]) / sum(qty[i - 13 : i - 6]) - 1
+    return float(qty[i]), sum(window) / len(window), wow_change
 
 
 def prepare(doc: dict) -> dict:
@@ -89,7 +92,7 @@ def build_features(model: dict, product: dict, day: date, temp_c: float, precip_
                    is_jour_ferie: int, is_vacances: int) -> list[float]:
     """The model's inputs for one product and one day, in the model's order."""
     dow = day.weekday()
-    lag_7, rolling_4w = product["lags"][dow]
+    lag_7, rolling_4w, wow_change = product["lags"][dow]
     values = {
         "day_of_week":   dow,
         "month":         day.month,
@@ -102,6 +105,7 @@ def build_features(model: dict, product: dict, day: date, temp_c: float, precip_
         "precip_mm":     precip_mm,
         "lag_7":         lag_7,
         "rolling_4w":    rolling_4w,
+        "wow_change":    wow_change,
     }
     for i, name in enumerate(DOW_COLS):
         values[name] = int(dow == i)
