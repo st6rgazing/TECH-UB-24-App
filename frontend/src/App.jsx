@@ -344,6 +344,22 @@ function WhyPanel({ product, plan, adjustment, onHand, explanation, date }) {
   )
 }
 
+// The next free id in a list of { id } rows.
+function nextId(rows) {
+  return rows.reduce((max, r) => Math.max(max, r.id ?? 0), 0) + 1
+}
+
+// Saved rows from before ids were unique: a missing or repeated id gets a new one.
+function withUniqueIds(rows) {
+  const seen = new Set()
+  let next = nextId(rows)
+  return rows.map(r => {
+    const id = r.id == null || seen.has(r.id) ? next++ : r.id
+    seen.add(id)
+    return { ...r, id }
+  })
+}
+
 function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showWhy }) {
   const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
@@ -559,14 +575,14 @@ export default function App() {
   })
   const [sampleRows, setSampleRows] = useState(null)
   const [localSales, setLocalSales] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('mise-sales') || '[]') } catch { return [] }
+    try { return withUniqueIds(JSON.parse(localStorage.getItem('mise-sales') || '[]')) } catch { return [] }
   })
   const [ovens, setOvens] = useState(() => {
     try { return JSON.parse(localStorage.getItem('mise-ovens')) || [{ id: 1, name: 'Oven 1' }] } catch { return [{ id: 1, name: 'Oven 1' }] }
   })
   const [pickingFor, setPickingFor] = useState(null)   // product whose oven choices are showing
   const [bakes, setBakes] = useState(() => {   // batches in an oven now: { id, ovenId, name, qty, start, ready } (ms)
-    try { return JSON.parse(localStorage.getItem('mise-bakes') || '[]') } catch { return [] }
+    try { return withUniqueIds(JSON.parse(localStorage.getItem('mise-bakes') || '[]')) } catch { return [] }
   })
   const [curves, setCurves] = useState(null)
   const [, setClockTick] = useState(0)   // re-plan each minute: sales are compared with the curve up to now
@@ -668,7 +684,7 @@ export default function App() {
 
   function handleStartBatch(name, qty, ovenId, batchMins) {
     const start = now.getTime()   // the demo clock in demo mode
-    setBakes(b => [...b, { id: start, ovenId, name, qty, start, ready: start + batchMins * 60_000 }])
+    setBakes(b => [...b, { id: nextId(b), ovenId, name, qty, start, ready: start + batchMins * 60_000 }])
   }
 
   // Change what's in an oven. A different product bakes for its own batch time.
@@ -686,7 +702,7 @@ export default function App() {
 
   function handleAddOven() {
     setOvens(o => {
-      const id = Math.max(0, ...o.map(x => x.id)) + 1
+      const id = nextId(o)
       return [...o, { id, name: `Oven ${id}` }]
     })
   }
@@ -698,6 +714,7 @@ export default function App() {
     const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`
     setOnHand(h => ({ ...h, [name]: Math.max(0, (h[name] || 0) - 1) }))
     setLocalSales(s => [...s, {
+      id: nextId(s),
       date: dateStr, time: timeStr, article: name,
       quantity: 1, unit_price: `€${price.toFixed(2)}`,
       line_total_eur: price.toFixed(2),
