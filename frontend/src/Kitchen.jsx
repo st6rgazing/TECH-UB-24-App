@@ -67,8 +67,8 @@ export function scheduleBatches(rows, ovens, busy, closeMin) {
   })
 }
 
-// An oven drawn as an icon that carries its state: the display shows the minutes
-// left, the window shows what's inside and fills up as it bakes.
+// An oven that carries its state: the display shows the minutes left, the handle
+// fills up as it bakes, and the window glows around what's inside.
 function OvenItem({ oven, bake, now, next, nowMin, onRename, onRemove, onFinish, onPutIn }) {
   const [name, setName] = useState(oven.name)
   const state = !bake ? 'free' : bake.ready <= now ? 'ready' : 'baking'
@@ -88,9 +88,8 @@ function OvenItem({ oven, bake, now, next, nowMin, onRename, onRemove, onFinish,
           <span className="k-knob" /><span className="k-knob" />
           <span className="k-display">{state === 'baking' ? (left < 60 ? `${left} min` : `${Math.floor(left / 60)}h ${String(left % 60).padStart(2, '0')}`) : state === 'ready' ? 'Ready' : ''}</span>
         </div>
-        <div className="k-handle" />
+        <div className="k-handle"><div className="k-fill" style={{ width: `${(state === 'ready' ? 1 : progress) * 100}%` }} /></div>
         <div className="k-window">
-          <div className="k-fill" style={{ height: `${(state === 'ready' ? 1 : progress) * 100}%` }} />
           {bake ? (
             <>
               {PICTURES[bake.name]
