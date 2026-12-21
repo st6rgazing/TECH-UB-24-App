@@ -298,6 +298,18 @@ function PrintSheet({ rows, dow, date, demo }) {
   )
 }
 
+function OvenIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="1.75" stroke="currentColor" strokeWidth="1.3"/>
+      <path d="M1.75 5H14.25" stroke="currentColor" strokeWidth="1.3"/>
+      <rect x="4" y="7.25" width="8" height="4.75" rx=".75" stroke="currentColor" strokeWidth="1.2"/>
+      <circle cx="4.25" cy="3.4" r=".7" fill="currentColor"/>
+      <circle cx="6.75" cy="3.4" r=".7" fill="currentColor"/>
+    </svg>
+  )
+}
+
 function BoxIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -484,9 +496,10 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             </div>
           ) : bakes ? (
             <div className="start-batch">
-              <button className={`made-batch-btn${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
-                title={`Choose the oven for ${madeQty}`}>
-                Start batch
+              <button className={`made-batch-btn start${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
+                title={`Start batch: choose the oven for ${madeQty}`} aria-label="Start batch">
+                <span className="start-icon"><OvenIcon /></span>
+                <span className="start-label">Start</span>
               </button>
               {picking && (
                 <div className="oven-picker">

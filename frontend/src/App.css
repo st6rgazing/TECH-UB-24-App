@@ -509,6 +509,14 @@ body {
 /* Rarely-used controls show on hover or keyboard focus (touch screens always show them). */
 .timing-pencil,
 .product-list.grid .row-qty-label { display: none; }
+.start-icon { display: inline-flex; }
+.made-batch-btn.start {
+  height: 30px; padding: 0 12px 0 9px; border-radius: 15px; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--accent); background: var(--accent-soft); border-color: transparent;
+}
+.made-batch-btn.start:hover,
+.made-batch-btn.start.open { border-color: var(--accent); }
 @media (hover: hover) {
   .product-list.grid .row-adj,
   .product-list:not(.grid) .timing-edit,
