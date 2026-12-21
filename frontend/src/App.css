@@ -506,7 +506,8 @@ body {
 .product-list.grid .on-hand-btn { position: relative; top: 6px; }
 .product-list.grid .start-batch .sold-today { margin-bottom: 0; }
 .product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
-/* Rarely-used controls show on hover or keyboard focus (touch screens always show them). */
+/* Fewer marks per product: an oven icon to start a batch, no pencil on Batch ×12,
+   and the rarely-used controls show on hover or keyboard focus (touch screens always show them). */
 .timing-pencil,
 .product-list.grid .row-qty-label { display: none; }
 .start-icon { display: inline-flex; }
@@ -1454,12 +1455,25 @@ tbody tr:hover td { background: var(--surface); }
 /* "in oven" hangs beside the row's numbers, so it doesn't push them down. */
 .start-batch .sold-today { margin-bottom: -40px; }
 
+/* The oven list drops down over the row instead of pushing it open. */
+.start-batch { position: relative; }
 .oven-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  white-space: nowrap;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
+  padding: 6px;
   font-size: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(59, 38, 32, 0.12);
 }
 .oven-picker-label { color: var(--text-3); }
 
