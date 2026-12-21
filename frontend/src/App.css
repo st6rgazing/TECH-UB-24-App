@@ -498,6 +498,8 @@ body {
 .product-list.grid .row-info { flex-basis: auto; min-width: 0; padding: 0 64px 0 0; gap: 4px; }
 .product-list.grid .row-timing { font-size: 1rem; min-height: 28px; }
 .product-list.grid .timing-strong { font-size: 1.15rem; }
+.product-list.grid .on-hand-label { font-size: 0.95rem; }
+.product-list.grid .on-hand-val { font-size: 1.15rem; }
 .product-list.grid .start-batch .sold-today { margin-bottom: 0; }
 .product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
 .product-list.grid .adj-btn { width: 28px; height: 28px; font-size: 0.9rem; }
@@ -727,12 +729,13 @@ body {
 }
 
 .on-hand-icon {
-  opacity: 0.4;
+  opacity: 0.75;
   display: flex;
   align-items: center;
   transition: opacity 0.1s;
-  color: var(--text-3);
+  color: var(--text-2);
 }
+.on-hand-icon svg { width: 14px; height: 14px; }
 
 .on-hand-edit {
   display: inline-flex;
