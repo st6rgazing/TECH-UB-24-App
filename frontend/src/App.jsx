@@ -571,7 +571,7 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                 onClick={onEditBatch}
                 title={`Batch of ${batchSize}, ${fmtBatch(batchMins)} in the oven. Click to edit.`}
               >
-                Batch ×{batchSize} · <PencilIcon />
+                Batch ×{batchSize}<span className="timing-pencil"> · <PencilIcon /></span>
               </button>
             </div>
 

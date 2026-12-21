@@ -506,6 +506,17 @@ body {
 .product-list.grid .on-hand-btn { position: relative; top: 6px; }
 .product-list.grid .start-batch .sold-today { margin-bottom: 0; }
 .product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
+/* Rarely-used controls show on hover or keyboard focus (touch screens always show them). */
+.timing-pencil,
+.product-list.grid .row-qty-label { display: none; }
+@media (hover: hover) {
+  .product-list.grid .row-adj,
+  .product-list:not(.grid) .timing-edit,
+  .product-list:not(.grid) .timing-sep:has(+ .timing-edit),
+  .why-btn:not(.open) { opacity: 0; transition: opacity .15s; }
+  .row:hover :is(.row-adj, .why-btn, .timing-edit, .timing-sep),
+  .row:has(:focus-visible) :is(.row-adj, .why-btn, .timing-edit, .timing-sep) { opacity: 1; }
+}
 .product-list.grid .adj-btn { width: 28px; height: 28px; font-size: 0.9rem; }
 
 /* ── "?" : what drove the forecast ──────────────────────────────────────── */
