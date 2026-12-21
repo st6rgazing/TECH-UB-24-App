@@ -47,6 +47,55 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
     close()
   }
 
+  // From a product's "Batch" label: that product only. From Settings: every product.
+  if (focusName) {
+    const name = focusName
+    return (
+      <div className="modal-overlay" onClick={close}>
+        <div className="modal modal-single" onClick={e => e.stopPropagation()} role="dialog" aria-label={`${titleCase(name)} batch`}>
+          <div className="modal-header">
+            <span className="modal-title">{titleCase(name)}</span>
+            <button className="modal-close" onClick={close} aria-label="Close">✕</button>
+          </div>
+          <label className="single-field">
+            <span className="single-label">Items per batch</span>
+            <span className="modal-input-group">
+              <input
+                type="number" min="1" max="100" autoFocus
+                value={draftSizes[name] ?? DEFAULT_BATCH_SIZES[name]}
+                onChange={e => {
+                  const v = Math.max(1, Math.min(100, Number(e.target.value) || 1))
+                  setDraftSizes(d => ({ ...d, [name]: v }))
+                }}
+                onKeyDown={e => { if (e.key === 'Enter') save() }}
+              />
+              <span className="modal-unit">items</span>
+            </span>
+          </label>
+          <label className="single-field">
+            <span className="single-label">Bake time</span>
+            <span className="modal-input-group">
+              <input
+                type="number" min="15" max="480"
+                value={draftDurations[name] ?? DEFAULT_BATCH_MINS[name]}
+                onChange={e => {
+                  const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
+                  setDraftDurations(d => ({ ...d, [name]: v }))
+                }}
+                onKeyDown={e => { if (e.key === 'Enter') save() }}
+              />
+              <span className="modal-unit">min</span>
+            </span>
+          </label>
+          <div className="modal-footer">
+            <button className="modal-cancel" onClick={close}>Cancel</button>
+            <button className="modal-save" onClick={save}>Save</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="modal-overlay" onClick={close}>
       <div className="modal" onClick={e => e.stopPropagation()}>
@@ -93,6 +142,22 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
         </div>
       </div>
     </div>
+  )
+}
+
+function ListIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {[3, 8, 13].map(y => <rect key={y} x="1.5" y={y - 1} width="13" height="2" rx="1" fill="currentColor" />)}
+    </svg>
+  )
+}
+
+function GridIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {[[1.5, 1.5], [9, 1.5], [1.5, 9], [9, 9]].map(([x, y]) => <rect key={`${x}${y}`} x={x} y={y} width="5.5" height="5.5" rx="1.2" fill="currentColor" />)}
+    </svg>
   )
 }
 
@@ -233,6 +298,27 @@ function PrintSheet({ rows, dow, date, demo }) {
   )
 }
 
+function OvenIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="1.75" stroke="currentColor" strokeWidth="1.3"/>
+      <path d="M1.75 5H14.25" stroke="currentColor" strokeWidth="1.3"/>
+      <rect x="4" y="7.25" width="8" height="4.75" rx=".75" stroke="currentColor" strokeWidth="1.2"/>
+      <circle cx="4.25" cy="3.4" r=".7" fill="currentColor"/>
+      <circle cx="6.75" cy="3.4" r=".7" fill="currentColor"/>
+    </svg>
+  )
+}
+
+function BoxIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 1.75L14 4.75V11.25L8 14.25L2 11.25V4.75L8 1.75Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+      <path d="M2 4.75L8 7.75L14 4.75M8 7.75V14.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+    </svg>
+  )
+}
+
 function PencilIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -337,7 +423,7 @@ function withUniqueIds(rows) {
   })
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
   const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
@@ -410,9 +496,10 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             </div>
           ) : bakes ? (
             <div className="start-batch">
-              <button className={`made-batch-btn${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
-                title={`Choose the oven for ${madeQty}`}>
-                Start batch
+              <button className={`made-batch-btn start${picking ? ' open' : ''}`} onClick={() => setPicking(!picking)}
+                title={`Start batch: choose the oven for ${madeQty}`} aria-label="Start batch">
+                <span className="start-icon"><OvenIcon /></span>
+                <span className="start-label">Start</span>
               </button>
               {picking && (
                 <div className="oven-picker">
@@ -449,7 +536,8 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             <div className="row-qty-meta">
               <div className="on-hand-row">
                 {editingOnHand ? (
-                  <span className="on-hand-edit">
+                  <span className="on-hand-edit" title="On hand">
+                    <span className="on-hand-glyph"><BoxIcon /></span>
                     <span className="on-hand-label">on hand</span>
                     <input
                       type="number" min="0"
@@ -457,11 +545,13 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                       onChange={e => setDraftOnHand(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') saveOnHand(); if (e.key === 'Escape') setEditingOnHand(false) }}
                       onBlur={saveOnHand}
+                      aria-label="On hand"
                       autoFocus
                     />
                   </span>
                 ) : (
-                  <button className="on-hand-btn" onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
+                  <button className="on-hand-btn" title="On hand. Click to edit." aria-label={`On hand: ${onHand}. Edit`} onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
+                    <span className="on-hand-glyph"><BoxIcon /></span>
                     <span className="on-hand-label">on hand</span>
                     <span className={`on-hand-val${isUrgent ? ' urgent' : ''}`}>{onHand}</span>
                     <span className="on-hand-icon"><PencilIcon /></span>
@@ -483,12 +573,6 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             )}
 
             <div className="row-timing">
-              {showSellout && (
-                <>
-                  <span>{plan.runOut === null ? 'Lasts the day' : `Runs out ${fmtMin(plan.runOut)}`}</span>
-                  <span className="timing-sep">·</span>
-                </>
-              )}
               {isCovered ? (
                 <span>No bake needed</span>
               ) : (
@@ -498,9 +582,9 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
               <button
                 className="timing-edit"
                 onClick={onEditBatch}
-                title="Edit batch duration and size"
+                title={`Batch of ${batchSize}, ${fmtBatch(batchMins)} in the oven. Click to edit.`}
               >
-                Batch {fmtBatch(batchMins)} · <PencilIcon />
+                Batch ×{batchSize}<span className="timing-pencil"> · <PencilIcon /></span>
               </button>
             </div>
 
@@ -543,6 +627,9 @@ export default function App() {
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
+  // The plan as a list (one product per line) or a grid of cards; kept between visits.
+  const [planView, setPlanView] = useState(() => (localStorage.getItem('mise-plan-view') === 'grid' ? 'grid' : 'list'))
+  useEffect(() => { try { localStorage.setItem('mise-plan-view', planView) } catch { /* storage blocked */ } }, [planView])
   // Display options kept across visits: "sold today" under on hand (off), "in oven"
   // under Finish batch (on), the "?" forecast breakdown (on).
   const [display, setDisplay] = useState(() => {
@@ -807,8 +894,7 @@ export default function App() {
     const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
     if (covered) return covered
     if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
-    const key = sortBy === 'sellout' ? 'runOut' : 'start'
-    return (a.plan[key] ?? Infinity) - (b.plan[key] ?? Infinity)
+    return (a.plan.start ?? Infinity) - (b.plan.start ?? Infinity)
   })
 
   return (
@@ -852,6 +938,18 @@ export default function App() {
         </div>
       </div>
 
+      {page === 'kitchen' && (
+        <div className="k-time">
+          <label>
+            <span>Time</span>
+            <input type="range" min="240" max="1320" step="5" value={minuteOfDay(now)}
+              onChange={e => setDemoMinute(Number(e.target.value))} />
+          </label>
+          <span className="k-time-val">{fmtMin(minuteOfDay(now))}</span>
+          <button className="demo-link" onClick={() => setDemoMinute(null)} disabled={demoMinute === null}>Back to live</button>
+        </div>
+      )}
+
       {page === 'plan' && (
         <div className="plan-subheader">
           <h2 className="day-label">
@@ -866,7 +964,6 @@ export default function App() {
             <span className="sort-label">Sort by</span>
             {[
               { key: 'start',   label: 'Start time' },
-              { key: 'sellout', label: 'Sell-out' },
               { key: 'qty',     label: 'Quantity' },
             ].map(({ key, label }) => (
               <button
@@ -875,6 +972,17 @@ export default function App() {
                 onClick={() => setSortBy(key)}
               >{label}</button>
             ))}
+            <div className="view-switch" role="group" aria-label="Layout">
+              {[
+                { key: 'list', label: 'List view', Icon: ListIcon },
+                { key: 'grid', label: 'Grid view', Icon: GridIcon },
+              ].map(({ key, label, Icon }) => (
+                <button key={key} className={`view-btn${planView === key ? ' active' : ''}`}
+                  onClick={() => setPlanView(key)} aria-pressed={planView === key} title={label} aria-label={label}>
+                  <Icon />
+                </button>
+              ))}
+            </div>
             <button className="print-btn" onClick={() => window.print()} title="Print production sheet">
               <PrintIcon />
             </button>
@@ -888,7 +996,6 @@ export default function App() {
           setOpen={setDemoPanel}
           active={demoClock}
           date={demoOn ? demoDate : activeDateStr} setDate={demoSet(setDemoDate)}
-          minute={now.getHours() * 60 + now.getMinutes()} setMinute={page === 'kitchen' ? setDemoMinute : null}
           temp={demoTemp} setTemp={demoSet(setDemoTemp)}
           precip={demoPrecip} setPrecip={demoSet(setDemoPrecip)}
           holiday={demoHoliday} setHoliday={demoSet(setDemoHoliday)}
@@ -901,7 +1008,7 @@ export default function App() {
 
       {page === 'plan' && (
         rows.length > 0 ? (
-          <div className="product-list">
+          <div className={`product-list${planView === 'grid' ? ' grid' : ''}`}>
             {sorted.map((r, i) => (
               <ProductRow
                 key={r.name}
@@ -929,7 +1036,6 @@ export default function App() {
                 setPicking={open => setPickingFor(open ? r.name : null)}
                 onGoKitchen={() => setPage('kitchen')}
                 rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
-                showSellout={sortBy === 'sellout'}
                 whyOpen={display.why && explainFor === r.name}
                 onWhy={() => setExplainFor(f => (f === r.name ? null : r.name))}
                 explanation={explanation?.body === modelBody ? explanation.data : null}

@@ -25,10 +25,10 @@ function Root() {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (still || !document.startViewTransition) return swap()
 
-      // App.css moves the pieces. "arriving" lets the plan's rows settle in, this once only.
+      // App.css moves the pieces. "arriving" lets the app build up piece by piece, this once only.
       clearTimeout(timer)
       document.documentElement.classList.toggle('arriving', next)
-      timer = setTimeout(() => document.documentElement.classList.remove('arriving'), 1500)
+      timer = setTimeout(() => document.documentElement.classList.remove('arriving'), 2400)
       document.startViewTransition(swap).ready.catch(() => {})   // skipped, e.g. in a hidden tab
     }
     window.addEventListener('hashchange', onHash)

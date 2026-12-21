@@ -217,12 +217,19 @@ body {
 @keyframes leave-left  { to { translate: -50vw 0; } }
 @keyframes leave-right { to { translate: 50vw 0; } }
 
-/* The plan's rows settle in one after another, on the way in only. */
-.arriving .row { animation: row-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s backwards; }
-.arriving .row:nth-child(2) { animation-delay: 0.31s; }
-.arriving .row:nth-child(3) { animation-delay: 0.37s; }
-.arriving .row:nth-child(4) { animation-delay: 0.43s; }
-.arriving .row:nth-child(5) { animation-delay: 0.49s; }
+/* After "Try now" the app builds up in order, on the way in only: the tabs, then the
+   day and sort bar, then each product, then the demo button. main.jsx sets "arriving". */
+.arriving :is(.tab-bar, .plan-subheader, .row) { animation: row-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.arriving .tab-bar        { animation-delay: 0.35s; }
+.arriving .plan-subheader { animation-delay: 0.55s; }
+.arriving .row                { animation-delay: 0.75s; }
+.arriving .row:nth-child(2)   { animation-delay: 0.87s; }
+.arriving .row:nth-child(3)   { animation-delay: 0.99s; }
+.arriving .row:nth-child(4)   { animation-delay: 1.11s; }
+.arriving .row:nth-child(5)   { animation-delay: 1.23s; }
+.arriving .row:nth-child(n+6) { animation-delay: 1.35s; }
+.arriving .demo { animation: fade-in 0.6s ease-out 1.5s backwards; }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes row-in { from { opacity: 0; translate: 0 18px; } }
 
 .landing-section { padding: 96px 24px; }
@@ -465,6 +472,62 @@ body {
   line-height: 1.2;
 }
 
+/* Grid view: compact cards, as many across as fit. The rank and the later batch
+   times are left out; the ↑/↓ buttons sit in the card's corner. */
+#root:has(.product-list.grid) { max-width: 1140px; }
+.product-list.grid {
+  border-top: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+.product-list.grid .row {
+  flex-direction: column;
+  gap: 0;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.product-list.grid .row:has(.why-panel) { grid-column: 1 / -1; }
+.product-list.grid :is(.row-rank, .row-next, .timing-sep) { display: none; }
+.product-list.grid .row-content { width: 100%; }
+.product-list.grid .row-header { margin-bottom: 8px; align-items: flex-start; }
+.product-list.grid .row-name { font-size: 1.25rem; }
+.product-list.grid .row-body { flex-direction: column; align-items: stretch; gap: 10px; }
+.product-list.grid .row-qty { font-size: 2.6rem; }
+.product-list.grid .row-info { flex-basis: auto; min-width: 0; padding: 0 64px 0 0; gap: 4px; }
+.product-list.grid .row-timing { font-size: 1rem; min-height: 28px; }
+.product-list.grid .timing-strong { font-size: 1.15rem; }
+.on-hand-glyph { display: none; }
+.product-list.grid .on-hand-row .on-hand-label { display: none; }
+.product-list.grid .on-hand-glyph { display: inline-flex; align-items: center; color: var(--text-2); }
+.product-list.grid .on-hand-btn:has(.urgent) .on-hand-glyph { color: var(--red); }
+.product-list.grid .on-hand-val { font-size: 1rem; }
+.product-list.grid .on-hand-btn { position: relative; top: 6px; }
+.product-list.grid .start-batch .sold-today { margin-bottom: 0; }
+.product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
+/* Fewer marks per product: an oven icon to start a batch, no pencil on Batch ×12,
+   and the rarely-used controls show on hover or keyboard focus (touch screens always show them). */
+.timing-pencil,
+.product-list.grid .row-qty-label { display: none; }
+.start-icon { display: inline-flex; }
+.made-batch-btn.start {
+  height: 30px; padding: 0 12px 0 9px; border-radius: 15px; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--accent); background: var(--accent-soft); border-color: transparent;
+}
+.made-batch-btn.start:hover,
+.made-batch-btn.start.open { border-color: var(--accent); }
+@media (hover: hover) {
+  .product-list.grid .row-adj,
+  .product-list:not(.grid) .timing-edit,
+  .product-list:not(.grid) .timing-sep:has(+ .timing-edit),
+  .why-btn:not(.open) { opacity: 0; transition: opacity .15s; }
+  .row:hover :is(.row-adj, .why-btn, .timing-edit, .timing-sep),
+  .row:has(:focus-visible) :is(.row-adj, .why-btn, .timing-edit, .timing-sep) { opacity: 1; }
+}
+.product-list.grid .adj-btn { width: 28px; height: 28px; font-size: 0.9rem; }
+
 /* ── "?" : what drove the forecast ──────────────────────────────────────── */
 
 .why-btn {
@@ -690,12 +753,13 @@ body {
 }
 
 .on-hand-icon {
-  opacity: 0.4;
+  opacity: 0.75;
   display: flex;
   align-items: center;
   transition: opacity 0.1s;
-  color: var(--text-3);
+  color: var(--text-2);
 }
+.on-hand-icon svg { width: 14px; height: 14px; }
 
 .on-hand-edit {
   display: inline-flex;
@@ -1346,8 +1410,25 @@ tbody tr:hover td { background: var(--surface); }
 
 /* ── Print button ───────────────────────────────────────────────────────── */
 
+/* List or grid, beside the print button */
+.view-switch { display: flex; gap: 2px; margin-left: auto; }
+.view-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.view-btn:hover { color: var(--text-2); }
+.view-btn.active { color: var(--accent); background: var(--accent-soft); }
+.view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .print-btn {
-  margin-left: auto;
   display: flex;
   align-items: center;
   background: none;
@@ -1374,12 +1455,25 @@ tbody tr:hover td { background: var(--surface); }
 /* "in oven" hangs beside the row's numbers, so it doesn't push them down. */
 .start-batch .sold-today { margin-bottom: -40px; }
 
+/* The oven list drops down over the row instead of pushing it open. */
+.start-batch { position: relative; }
 .oven-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  white-space: nowrap;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
+  padding: 6px;
   font-size: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(59, 38, 32, 0.12);
 }
 .oven-picker-label { color: var(--text-3); }
 
@@ -1399,6 +1493,11 @@ tbody tr:hover td { background: var(--surface); }
 .oven-pick-busy { font-weight: 400; }
 
 /* ── Kitchen tab ────────────────────────────────────────────────────────── */
+
+.k-time { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; color: var(--text-2); }
+.k-time label { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.k-time input { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+.k-time-val { min-width: 5ch; font-weight: 600; text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 .k-section + .k-section { margin-top: 36px; }
 .k-schedule { max-width: 560px; }
@@ -1858,3 +1957,16 @@ tbody tr:hover td { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ── One product's batch (from its "Batch" label) ───────────────────────── */
+.modal.modal-single { width: min(340px, calc(100vw - 32px)); }
+.single-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.single-label { font-size: 1rem; color: var(--text-2); }
+.single-field:last-of-type { border-bottom: none; }
