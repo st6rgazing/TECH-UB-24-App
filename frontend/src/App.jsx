@@ -47,6 +47,55 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
     close()
   }
 
+  // From a product's "Batch" label: that product only. From Settings: every product.
+  if (focusName) {
+    const name = focusName
+    return (
+      <div className="modal-overlay" onClick={close}>
+        <div className="modal modal-single" onClick={e => e.stopPropagation()} role="dialog" aria-label={`${titleCase(name)} batch`}>
+          <div className="modal-header">
+            <span className="modal-title">{titleCase(name)}</span>
+            <button className="modal-close" onClick={close} aria-label="Close">✕</button>
+          </div>
+          <label className="single-field">
+            <span className="single-label">Items per batch</span>
+            <span className="modal-input-group">
+              <input
+                type="number" min="1" max="100" autoFocus
+                value={draftSizes[name] ?? DEFAULT_BATCH_SIZES[name]}
+                onChange={e => {
+                  const v = Math.max(1, Math.min(100, Number(e.target.value) || 1))
+                  setDraftSizes(d => ({ ...d, [name]: v }))
+                }}
+                onKeyDown={e => { if (e.key === 'Enter') save() }}
+              />
+              <span className="modal-unit">items</span>
+            </span>
+          </label>
+          <label className="single-field">
+            <span className="single-label">Bake time</span>
+            <span className="modal-input-group">
+              <input
+                type="number" min="15" max="480"
+                value={draftDurations[name] ?? DEFAULT_BATCH_MINS[name]}
+                onChange={e => {
+                  const v = Math.max(15, Math.min(480, Number(e.target.value) || 15))
+                  setDraftDurations(d => ({ ...d, [name]: v }))
+                }}
+                onKeyDown={e => { if (e.key === 'Enter') save() }}
+              />
+              <span className="modal-unit">min</span>
+            </span>
+          </label>
+          <div className="modal-footer">
+            <button className="modal-cancel" onClick={close}>Cancel</button>
+            <button className="modal-save" onClick={save}>Save</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="modal-overlay" onClick={close}>
       <div className="modal" onClick={e => e.stopPropagation()}>
@@ -508,9 +557,9 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
               <button
                 className="timing-edit"
                 onClick={onEditBatch}
-                title="Edit batch duration and size"
+                title={`Batch of ${batchSize}, ${fmtBatch(batchMins)} in the oven. Click to edit.`}
               >
-                Batch {fmtBatch(batchMins)} · <PencilIcon />
+                Batch ×{batchSize} · <PencilIcon />
               </button>
             </div>
 

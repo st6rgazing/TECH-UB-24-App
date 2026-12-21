@@ -1917,3 +1917,16 @@ tbody tr:hover td { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ── One product's batch (from its "Batch" label) ───────────────────────── */
+.modal.modal-single { width: min(340px, calc(100vw - 32px)); }
+.single-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.single-label { font-size: 1rem; color: var(--text-2); }
+.single-field:last-of-type { border-bottom: none; }
