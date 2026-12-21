@@ -298,6 +298,15 @@ function PrintSheet({ rows, dow, date, demo }) {
   )
 }
 
+function BoxIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 1.75L14 4.75V11.25L8 14.25L2 11.25V4.75L8 1.75Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+      <path d="M2 4.75L8 7.75L14 4.75M8 7.75V14.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+    </svg>
+  )
+}
+
 function PencilIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -514,7 +523,8 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             <div className="row-qty-meta">
               <div className="on-hand-row">
                 {editingOnHand ? (
-                  <span className="on-hand-edit">
+                  <span className="on-hand-edit" title="On hand">
+                    <span className="on-hand-glyph"><BoxIcon /></span>
                     <span className="on-hand-label">on hand</span>
                     <input
                       type="number" min="0"
@@ -522,11 +532,13 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
                       onChange={e => setDraftOnHand(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') saveOnHand(); if (e.key === 'Escape') setEditingOnHand(false) }}
                       onBlur={saveOnHand}
+                      aria-label="On hand"
                       autoFocus
                     />
                   </span>
                 ) : (
-                  <button className="on-hand-btn" onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
+                  <button className="on-hand-btn" title="On hand. Click to edit." aria-label={`On hand: ${onHand}. Edit`} onClick={() => { setDraftOnHand(onHand); setEditingOnHand(true) }}>
+                    <span className="on-hand-glyph"><BoxIcon /></span>
                     <span className="on-hand-label">on hand</span>
                     <span className={`on-hand-val${isUrgent ? ' urgent' : ''}`}>{onHand}</span>
                     <span className="on-hand-icon"><PencilIcon /></span>

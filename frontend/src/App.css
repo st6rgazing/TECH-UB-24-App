@@ -498,8 +498,12 @@ body {
 .product-list.grid .row-info { flex-basis: auto; min-width: 0; padding: 0 64px 0 0; gap: 4px; }
 .product-list.grid .row-timing { font-size: 1rem; min-height: 28px; }
 .product-list.grid .timing-strong { font-size: 1.15rem; }
-.product-list.grid .on-hand-label { font-size: 0.95rem; }
-.product-list.grid .on-hand-val { font-size: 1.15rem; }
+.on-hand-glyph { display: none; }
+.product-list.grid .on-hand-row .on-hand-label { display: none; }
+.product-list.grid .on-hand-glyph { display: inline-flex; align-items: center; color: var(--text-2); }
+.product-list.grid .on-hand-btn:has(.urgent) .on-hand-glyph { color: var(--red); }
+.product-list.grid .on-hand-val { font-size: 1rem; }
+.product-list.grid .on-hand-btn { position: relative; top: 6px; }
 .product-list.grid .start-batch .sold-today { margin-bottom: 0; }
 .product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
 .product-list.grid .adj-btn { width: 28px; height: 28px; font-size: 0.9rem; }
