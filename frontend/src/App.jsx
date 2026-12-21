@@ -353,7 +353,7 @@ function withUniqueIds(rows) {
   })
 }
 
-function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, showSellout, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
+function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, showBatchCounts, batchSize, onHand, onHandChange, onEditBatch, rowRef, whyOpen, onWhy, explanation, date, inOven, ovens, bakes, onStartBatch, onFinishBatch, onGoKitchen, picking, setPicking, nowMs, showSoldToday, showInOven, showWhy }) {
   const [showLater, setShowLater] = useState(false)   // all the later batch times, not just the next
   const [editingOnHand, setEditingOnHand] = useState(false)
   const [draftOnHand, setDraftOnHand] = useState(onHand)
@@ -499,12 +499,6 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             )}
 
             <div className="row-timing">
-              {showSellout && (
-                <>
-                  <span>{plan.runOut === null ? 'Lasts the day' : `Runs out ${fmtMin(plan.runOut)}`}</span>
-                  <span className="timing-sep">·</span>
-                </>
-              )}
               {isCovered ? (
                 <span>No bake needed</span>
               ) : (
@@ -826,8 +820,7 @@ export default function App() {
     const covered = (a.plan.toBake === 0) - (b.plan.toBake === 0)
     if (covered) return covered
     if (sortBy === 'qty') return b.plan.toBake - a.plan.toBake
-    const key = sortBy === 'sellout' ? 'runOut' : 'start'
-    return (a.plan[key] ?? Infinity) - (b.plan[key] ?? Infinity)
+    return (a.plan.start ?? Infinity) - (b.plan.start ?? Infinity)
   })
 
   return (
@@ -897,7 +890,6 @@ export default function App() {
             <span className="sort-label">Sort by</span>
             {[
               { key: 'start',   label: 'Start time' },
-              { key: 'sellout', label: 'Sell-out' },
               { key: 'qty',     label: 'Quantity' },
             ].map(({ key, label }) => (
               <button
@@ -970,7 +962,6 @@ export default function App() {
                 setPicking={open => setPickingFor(open ? r.name : null)}
                 onGoKitchen={() => setPage('kitchen')}
                 rowRef={el => { if (el) rowEls.current.set(r.name, el); else rowEls.current.delete(r.name) }}
-                showSellout={sortBy === 'sellout'}
                 whyOpen={display.why && explainFor === r.name}
                 onWhy={() => setExplainFor(f => (f === r.name ? null : r.name))}
                 explanation={explanation?.body === modelBody ? explanation.data : null}
