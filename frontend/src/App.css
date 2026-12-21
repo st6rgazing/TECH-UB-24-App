@@ -472,6 +472,36 @@ body {
   line-height: 1.2;
 }
 
+/* Grid view: compact cards, as many across as fit. The rank and the later batch
+   times are left out; the ↑/↓ buttons sit in the card's corner. */
+#root:has(.product-list.grid) { max-width: 1140px; }
+.product-list.grid {
+  border-top: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+.product-list.grid .row {
+  flex-direction: column;
+  gap: 0;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.product-list.grid .row:has(.why-panel) { grid-column: 1 / -1; }
+.product-list.grid :is(.row-rank, .row-next, .timing-sep) { display: none; }
+.product-list.grid .row-content { width: 100%; }
+.product-list.grid .row-header { margin-bottom: 8px; align-items: flex-start; }
+.product-list.grid .row-name { font-size: 1.25rem; }
+.product-list.grid .row-body { flex-direction: column; align-items: stretch; gap: 10px; }
+.product-list.grid .row-qty { font-size: 2.6rem; }
+.product-list.grid .row-info { flex-basis: auto; min-width: 0; padding: 0 64px 0 0; gap: 4px; }
+.product-list.grid .row-timing { font-size: 1rem; min-height: 28px; }
+.product-list.grid .timing-strong { font-size: 1.15rem; }
+.product-list.grid .start-batch .sold-today { margin-bottom: 0; }
+.product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
+.product-list.grid .adj-btn { width: 28px; height: 28px; font-size: 0.9rem; }
+
 /* ── "?" : what drove the forecast ──────────────────────────────────────── */
 
 .why-btn {
@@ -1353,8 +1383,25 @@ tbody tr:hover td { background: var(--surface); }
 
 /* ── Print button ───────────────────────────────────────────────────────── */
 
+/* List or grid, beside the print button */
+.view-switch { display: flex; gap: 2px; margin-left: auto; }
+.view-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.view-btn:hover { color: var(--text-2); }
+.view-btn.active { color: var(--accent); background: var(--accent-soft); }
+.view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .print-btn {
-  margin-left: auto;
   display: flex;
   align-items: center;
   background: none;

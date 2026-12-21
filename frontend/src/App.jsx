@@ -96,6 +96,22 @@ function BatchModal({ batchDurations, setBatchDurations, batchSizes, setBatchSiz
   )
 }
 
+function ListIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {[3, 8, 13].map(y => <rect key={y} x="1.5" y={y - 1} width="13" height="2" rx="1" fill="currentColor" />)}
+    </svg>
+  )
+}
+
+function GridIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {[[1.5, 1.5], [9, 1.5], [1.5, 9], [9, 9]].map(([x, y]) => <rect key={`${x}${y}`} x={x} y={y} width="5.5" height="5.5" rx="1.2" fill="currentColor" />)}
+    </svg>
+  )
+}
+
 function PrintIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -543,6 +559,9 @@ export default function App() {
   const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
   const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
   const [showBatchCounts, setShowBatchCounts] = useState(false)
+  // The plan as a list (one product per line) or a grid of cards; kept between visits.
+  const [planView, setPlanView] = useState(() => (localStorage.getItem('mise-plan-view') === 'grid' ? 'grid' : 'list'))
+  useEffect(() => { try { localStorage.setItem('mise-plan-view', planView) } catch { /* storage blocked */ } }, [planView])
   // Display options kept across visits: "sold today" under on hand (off), "in oven"
   // under Finish batch (on), the "?" forecast breakdown (on).
   const [display, setDisplay] = useState(() => {
@@ -887,6 +906,17 @@ export default function App() {
                 onClick={() => setSortBy(key)}
               >{label}</button>
             ))}
+            <div className="view-switch" role="group" aria-label="Layout">
+              {[
+                { key: 'list', label: 'List view', Icon: ListIcon },
+                { key: 'grid', label: 'Grid view', Icon: GridIcon },
+              ].map(({ key, label, Icon }) => (
+                <button key={key} className={`view-btn${planView === key ? ' active' : ''}`}
+                  onClick={() => setPlanView(key)} aria-pressed={planView === key} title={label} aria-label={label}>
+                  <Icon />
+                </button>
+              ))}
+            </div>
             <button className="print-btn" onClick={() => window.print()} title="Print production sheet">
               <PrintIcon />
             </button>
@@ -912,7 +942,7 @@ export default function App() {
 
       {page === 'plan' && (
         rows.length > 0 ? (
-          <div className="product-list">
+          <div className={`product-list${planView === 'grid' ? ' grid' : ''}`}>
             {sorted.map((r, i) => (
               <ProductRow
                 key={r.name}
