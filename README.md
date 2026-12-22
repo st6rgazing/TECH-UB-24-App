@@ -21,7 +21,13 @@ The landing page explains MISE. **Try now** opens the app, which has four tabs.
 
 The flask button in the bottom-left corner opens the demo controls. They let you pick any day and set the weather and holidays. **Back to live** returns to today.
 
-Stock on hand, logged sales, batch settings and the list/grid choice are saved in the browser (`localStorage`). There is no database.
+### Where the data is kept
+
+Stock on hand, logged sales, ovens, batches and batch settings are saved in Postgres. There are no logins: each browser makes up a random ID and sees only its own data. Clearing the browser's data loses the ID, and with it the way back to that data.
+
+The browser also keeps a copy (`localStorage`), so the app still works if the database is down or not set up. Changes made in the meantime are sent on the next change or visit. Display options and the list/grid choice are kept only in the browser.
+
+The tables are in `db/schema.sql`. The app creates them when it first connects.
 
 ## Model
 
@@ -64,6 +70,8 @@ python tools/export_sales_curves.py ../TECH-UB-24-ModelV1
 |---|---|
 | `POST /api/predict` | Units per product for a day. Every field is optional: `date`, `day_of_week`, `temp_c`, `precip_mm`, `is_jour_ferie`, `is_vacances`. |
 | `POST /api/explain` | The same body as `/api/predict`. For each product, the forecast for an average day and how much each input added or took away. |
+| `GET /api/state` | The browser's saved data, `null` if it has none. The browser's ID goes in the `X-Workspace` header. |
+| `PUT /api/state` | Replaces the browser's saved data. |
 | `GET /api/curves` | The intraday sales curves. |
 | `GET /api/sample` | Three sample till rows. |
 
@@ -71,12 +79,15 @@ python tools/export_sales_curves.py ../TECH-UB-24-ModelV1
 
 ```
 app.py                 Flask API, and serves the built frontend
+store.py               loads and saves each browser's data in Postgres
+db/schema.sql          the database tables
 model_v2.py            reads model_v2_fitted.json and predicts
 model_v2_fitted.json   the fitted v2 model
 sales_curves.json      intraday sales curves
 tools/                 exports from the model repo (run on a laptop)
 frontend/src/          React app: App.jsx (Plan, Sales, Settings), Kitchen.jsx,
-                       Landing.jsx, DemoControls.jsx, stock.js (planning maths)
+                       Landing.jsx, DemoControls.jsx, stock.js (planning maths),
+                       saved.js (saves to the database)
 docs/                  model summary deck, evaluation script, PRDs
 ```
 
@@ -99,6 +110,8 @@ npm install
 npm run dev
 ```
 
+To save to a database, start Flask with `DATABASE_URL` set, for example `DATABASE_URL=postgresql://localhost/mise python app.py`. Without it, data stays in the browser.
+
 Then open [http://localhost:5173](http://localhost:5173). The Vite dev server sends `/api` requests to Flask on port 5000.
 
 > **macOS AirPlay conflict:** if AirPlay Receiver has taken port 5000, run Flask on a different port and tell Vite about it.
@@ -118,3 +131,5 @@ docker run -p 5000:5000 mise-app
 ```
 
 Railway: point it at this repo. It finds the `Dockerfile` and runs the two-stage build (build the frontend, then serve it from Flask).
+
+For the database, add a Postgres service to the Railway project, and give the app service the variable `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
