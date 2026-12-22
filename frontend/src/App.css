@@ -504,7 +504,26 @@ body {
 .product-list.grid .on-hand-btn:has(.urgent) .on-hand-glyph { color: var(--red); }
 .product-list.grid .on-hand-val { font-size: 1rem; }
 .product-list.grid .on-hand-btn { position: relative; top: 6px; }
-.product-list.grid .start-batch .sold-today { margin-bottom: 0; }
+/* A batch in the oven: a short Finish pill the size of Start, with the oven and
+   count hung under it so the card doesn't grow. */
+.finish-icon, .in-oven-name { display: none; }
+.product-list.grid :is(.finish-more, .in-oven-word) { display: none; }
+.product-list.grid .in-oven-name { display: inline; }
+.product-list.grid .finish-icon { display: inline-flex; }
+.product-list.grid .made-batch-btn.finish {
+  height: 30px; padding: 0 12px 0 9px; border-radius: 15px; gap: 6px; font-size: 0.95rem;
+  display: inline-flex; align-items: center;
+}
+.product-list.grid .start-batch .sold-today {
+  position: absolute; top: calc(100% + 5px); right: 0; margin: 0; white-space: nowrap;
+  display: flex; flex-direction: row-reverse; gap: 4px;   /* "12 in Oven 1" */
+}
+.product-list.grid .start-batch .sold-today > * { font-size: 0.85rem; }
+/* Batch ×12 always on its own line, under the start time. */
+.product-list.grid .row-timing { flex-direction: column; align-items: flex-start; gap: 4px; }
+/* Numbers line up across a row of cards, whether a name takes one line or two. */
+.product-list.grid .row-content { display: flex; flex-direction: column; }
+.product-list.grid .row-body { margin-top: auto; }
 .product-list.grid .row-adj { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; }
 /* Fewer marks per product: an oven icon to start a batch, no pencil on Batch ×12,
    and the rarely-used controls show on hover or keyboard focus (touch screens always show them). */
