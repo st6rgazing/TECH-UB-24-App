@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 import './App.css'
 import { planProduct, dayKind, fmtMin, DEFAULT_BATCH_MINS, DEFAULT_BATCH_SIZES } from './stock'
+import { useSavedData, saleRow } from './saved'
 import DemoControls from './DemoControls'
 import Toggle from './Toggle'
 import { KitchenTab, KitchenPrintSheet, scheduleBatches, minuteOfDay } from './Kitchen'
@@ -625,8 +626,12 @@ export default function App() {
   const [forecast, setForecast] = useState(null)
   const [sortBy, setSortBy] = useState('start')
   const [adjustments, setAdjustments] = useState({})
-  const [batchDurations, setBatchDurations] = useState(DEFAULT_BATCH_MINS)
-  const [batchSizes, setBatchSizes] = useState(DEFAULT_BATCH_SIZES)
+  const [batchDurations, setBatchDurations] = useState(() => {
+    try { return { ...DEFAULT_BATCH_MINS, ...JSON.parse(localStorage.getItem('mise-batch-mins') || '{}') } } catch { return DEFAULT_BATCH_MINS }
+  })
+  const [batchSizes, setBatchSizes] = useState(() => {
+    try { return { ...DEFAULT_BATCH_SIZES, ...JSON.parse(localStorage.getItem('mise-batch-sizes') || '{}') } } catch { return DEFAULT_BATCH_SIZES }
+  })
   const [showBatchCounts, setShowBatchCounts] = useState(false)
   // The plan as a list (one product per line) or a grid of cards; kept between visits.
   const [planView, setPlanView] = useState(() => (localStorage.getItem('mise-plan-view') === 'grid' ? 'grid' : 'list'))
@@ -700,7 +705,7 @@ export default function App() {
     fetch('/api/curves').then(r => r.json()).then(setCurves)
   }, [])
 
-  // Persist on-hand and recorded sales to localStorage
+  // This browser's own copy of the data (saved.js also keeps it in the database)
   useEffect(() => {
     localStorage.setItem('mise-on-hand', JSON.stringify(onHand))
   }, [onHand])
@@ -716,6 +721,22 @@ export default function App() {
       localStorage.setItem('mise-bakes', JSON.stringify(bakes))
     } catch { /* storage full or blocked */ }
   }, [ovens, bakes])
+  useEffect(() => {
+    try {
+      localStorage.setItem('mise-batch-mins', JSON.stringify(batchDurations))
+      localStorage.setItem('mise-batch-sizes', JSON.stringify(batchSizes))
+    } catch { /* storage full or blocked */ }
+  }, [batchDurations, batchSizes])
+
+  // The same data in the database, for this browser.
+  useSavedData({ onHand, sales: localSales, ovens, bakes, batchMins: batchDurations, batchSizes }, s => {
+    setOnHand(s.onHand)
+    setLocalSales(s.sales)
+    setOvens(s.ovens)
+    setBakes(s.bakes)
+    setBatchDurations(s.batchMins)
+    setBatchSizes(s.batchSizes)
+  })
 
   useEffect(() => {
     const id = setInterval(() => setClockTick(t => t + 1), 60_000)
@@ -790,18 +811,8 @@ export default function App() {
   }
 
   function handleSale(name, price) {
-    const now = new Date()
-    const pad = n => String(n).padStart(2, '0')
-    const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-    const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`
     setOnHand(h => ({ ...h, [name]: Math.max(0, (h[name] || 0) - 1) }))
-    setLocalSales(s => [...s, {
-      id: nextId(s),
-      date: dateStr, time: timeStr, article: name,
-      quantity: 1, unit_price: `€${price.toFixed(2)}`,
-      line_total_eur: price.toFixed(2),
-      _local: true,
-    }])
+    setLocalSales(s => [...s, saleRow(nextId(s), name, Date.now(), 1, price)])
   }
 
   // Demo inputs against the same day at the default weather, as a whole percent.
