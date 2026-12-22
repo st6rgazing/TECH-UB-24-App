@@ -2,13 +2,17 @@ import json
 import math
 import os
 import re
+import uuid
 from datetime import date, timedelta
 
+import psycopg
 from flask import Flask, jsonify, request, send_from_directory
 
 import model_v2
+import store
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
 DIST = os.path.join(os.path.dirname(__file__), "frontend", "dist")
 MODEL = model_v2.load()   # the fitted v2 model, read once at start-up
@@ -140,6 +144,31 @@ def explain_route():
         out = next(e for e in result["products"] if e["name"] == p["name"])
         out["sales_inputs"] = {"lag_7": lag_7, "rolling_4w": round(rolling_4w, 1), "wow_change": round(wow_change, 3)}
     return jsonify(result)
+
+
+@app.route("/api/state", methods=["GET", "PUT"])
+def state_route():
+    """This browser's saved data, named by the UUID in the X-Workspace header.
+
+    GET returns {"state": ...}, null if nothing is saved yet. PUT replaces it.
+    503 means there is no database to use; the page then keeps its own copy.
+    """
+    try:
+        workspace = uuid.UUID(request.headers.get("X-Workspace", ""))
+    except ValueError:
+        return jsonify({"error": "X-Workspace must be a UUID"}), 400
+    if not store.enabled():
+        return jsonify({"error": "no database is set up"}), 503
+    try:
+        if request.method == "GET":
+            return jsonify({"state": store.load(workspace)})
+        store.save(workspace, _body())
+        return jsonify({"saved": True})
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+    except psycopg.Error:
+        app.logger.exception("database error")
+        return jsonify({"error": "the database is not available"}), 503
 
 
 @app.route("/", defaults={"path": ""})
