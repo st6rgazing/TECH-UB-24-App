@@ -485,11 +485,12 @@ function ProductRow({ rank, product, plan, adjustment, onAdjust, batchMins, show
             <div className="start-batch">
               <button className={`made-batch-btn finish${bakeDone ? ' done' : ''}`} onClick={finishBatch}
                 title={`Empty ${myOven?.name ?? 'the oven'} and add ${myBake.qty} to on hand`}>
-                Finish batch · {myOven?.name ?? 'oven'}
+                <span className="finish-icon"><OvenIcon /></span>
+                Finish<span className="finish-more"> batch · {myOven?.name ?? 'oven'}</span>
               </button>
               {showInOven && (
                 <div className="sold-today">
-                  <span className="on-hand-label">in oven</span>
+                  <span className="on-hand-label">in <span className="in-oven-word">oven</span><span className="in-oven-name">{myOven?.name ?? 'oven'}</span></span>
                   <span className="sold-today-val">{inOven}</span>
                 </div>
               )}
